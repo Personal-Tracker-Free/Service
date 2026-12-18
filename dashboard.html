@@ -109,6 +109,7 @@ const app = initializeApp({
 
 const auth = getAuth(app);
 const db = getDatabase(app);
+const el = (id) => document.getElementById(id);
 let uid = null;
 window.infoText = 'No device info yet.';
 
@@ -122,19 +123,19 @@ const fmtTime = (ms) => {
 
 function render(dev) {
   if (!dev) {
-    devName.textContent = 'No Device';
-    lastSeen.textContent = 'Data nahi mila';
+    el('devName').textContent = 'No Device';
+    el('lastSeen').textContent = 'Data nahi mila';
     return;
   }
-  devName.textContent = dev.device_name || 'No Device';
-  devDrop.textContent = '📱 ' + (dev.device_name || 'Device');
-  lastSeen.textContent = fmtTime(dev.last_seen);
-  status.textContent = dev.status || '?';
-  battery.textContent = dev.battery != null
+  el('devName').textContent = dev.device_name || 'No Device';
+  el('devDrop').textContent = '📱 ' + (dev.device_name || 'Device');
+  el('lastSeen').textContent = fmtTime(dev.last_seen);
+  el('status').textContent = dev.status || '?';
+  el('battery').textContent = dev.battery != null
     ? `${dev.battery} %${dev.is_charging ? ' ⚡' : ''}`
     : '-- %';
-  address.textContent = dev.address || 'Location not available';
-  locTime.textContent = fmtTime(dev.time);
+  el('address').textContent = dev.address || 'Location not available';
+  el('locTime').textContent = fmtTime(dev.time);
   infoText = [
     `Device: ${dev.device_name || '-'}`,
     `Device ID: ${dev.device_id || '-'}`,
@@ -150,7 +151,7 @@ onAuthStateChanged(auth, (user) => {
   if (!user) return location.href = 'index.html';
   uid = user.uid;
   onValue(ref(db, `device/${uid}`), (snap) => render(snap.val()), (err) => {
-    lastSeen.textContent = 'Load error: ' + err.message;
+    el('lastSeen').textContent = 'Load error: ' + err.message;
   });
 });
 
@@ -160,7 +161,7 @@ window.loadData = async () => {
     const snap = await get(ref(db, `device/${uid}`));
     render(snap.val());
   } catch (e) {
-    lastSeen.textContent = 'Load error: ' + e.message;
+    el('lastSeen').textContent = 'Load error: ' + e.message;
   }
 };
 
