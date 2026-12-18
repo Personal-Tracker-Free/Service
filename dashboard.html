@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personal Tracker Free</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, sans-serif; margin: 0; padding: 0; }
+  body { background: #f5f5f5; color: #333; }
+  .top { background: #263642; color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 500; }
+  .brand .dot { width: 22px; height: 22px; border-radius: 50%; background: #3bb2e6; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+  .brand small { display: block; font-size: 11px; text-align: right; line-height: 0.7; opacity: .9; }
+  .sub { background: #364754; color: #d0d7dc; padding: 10px 14px; display: flex; justify-content: flex-end; align-items: center; gap: 18px; font-size: 13px; }
+  .sub button { background: none; border: 0; color: #d0d7dc; font-size: 16px; cursor: pointer; }
+  .wrap { padding: 14px; max-width: 520px; margin: auto; }
+  .card { background: #fff; border: 1px solid #e2e2e2; padding: 14px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  .dev { color: #3a96c7; font-size: 17px; font-weight: 500; }
+  .time { font-size: 12px; color: #999; margin-top: 2px; }
+  .acts { display: flex; gap: 10px; }
+  .cbtn { width: 32px; height: 32px; border-radius: 50%; background: #fff; font-size: 14px; cursor: pointer; }
+  .info { border: 1px solid #e0b84c; color: #e0b84c; }
+  .ref { border: 1px solid #d9534f; color: #d9534f; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .tile { color: #fff; padding: 14px 10px 8px; display: flex; flex-direction: column; justify-content: space-between; min-height: 140px; }
+  .t-grey { background: #9aa5b1; }
+  .t-red { background: #d9534f; }
+  .t-blue { background: #5692c4; min-height: 145px; }
+  .tile svg { width: 58px; height: 58px; margin: 12px auto; fill: #fff; }
+  .tfoot { display: flex; justify-content: space-between; font-size: 13px; margin-top: 8px; }
+  .loc { display: flex; gap: 12px; align-items: center; }
+  .loc svg { width: 64px; height: 64px; margin: 0; flex-shrink: 0; }
+  .loc h3 { font-size: 16px; font-weight: 400; margin-bottom: 4px; }
+  .loc p { font-size: 13px; line-height: 1.35; }
+  h2.sec { font-weight: 300; font-size: 22px; color: #777; margin: 22px 0 10px; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">
+    <span class="dot">P</span>
+    <div>Personal<b>Tracker</b><small>free</small></div>
+  </div>
+  <span style="font-size:22px;cursor:pointer">☰</span>
+</div>
+
+<div class="sub">
+  <span id="devDrop">📱 Device</span>
+  <button title="Profile">👤</button>
+  <button title="Settings">⚙️</button>
+  <button title="Logout" onclick="doLogout()">↪</button>
+</div>
+
+<div class="wrap">
+  <div class="card">
+    <div class="head">
+      <div>
+        <div class="dev" id="devName">Loading...</div>
+        <div class="time" id="lastSeen">--</div>
+      </div>
+      <div class="acts">
+        <button class="cbtn info" onclick="alert(infoText)">i</button>
+        <button class="cbtn ref" onclick="loadData()">↻</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="tile t-grey">
+        <svg viewBox="0 0 24 24"><path d="M2 18h2v2H2v-2zm4-3h2v5H6v-5zm4-3h2v8h-2v-8zm4-4h2v12h-2V8zm4-5h2v17h-2V3z"/></svg>
+        <div class="tfoot"><span>Online status</span><b id="status">?</b></div>
+      </div>
+      <div class="tile t-red">
+        <svg viewBox="0 0 24 24"><path d="M16 7H4c-1.1 0-2 .9-2 2v6c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-1h2v-4h-2V9c0-1.1-.9-2-2-2zm0 8H4V9h12v6z"/></svg>
+        <div class="tfoot"><span>Battery</span><b id="battery">-- %</b></div>
+      </div>
+    </div>
+
+    <div class="tile t-blue">
+      <div class="loc">
+        <svg viewBox="0 0 24 24"><path d="M15 4L9 2 3 4.5v15L9 17l6 2 6-2.5v-15L15 4zm-6 11l-4 1.5V6l4-1.5V15zm6 2l-4-1.3V4.3L15 5.6V17zm4-1.8l-2 .8V5.6l2-.8v10.4z"/></svg>
+        <div>
+          <h3>Location</h3>
+          <p id="address">Waiting for location...</p>
+        </div>
+      </div>
+      <div class="tfoot"><span>Last location</span><span id="locTime">--</span></div>
+    </div>
+  </div>
+
+  <h2 class="sec">Dashboard</h2>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAHRoh-U86uZ_KmnhB6guDx6fjiRaFI4Bo",
+  authDomain: "new-project-c1917.firebaseapp.com",
+  databaseURL: "https://new-project-c1917-default-rtdb.firebaseio.com",
+  projectId: "new-project-c1917",
+  storageBucket: "new-project-c1917.firebasestorage.app",
+  messagingSenderId: "260265771734",
+  appId: "1:260265771734:android:fa37bc620109bd3436bf77"
+});
+
+const auth = getAuth(app);
+const db = getDatabase(app);
+let uid = null;
+window.infoText = 'No device info yet.';
+
+const fmtTime = (ms) => {
+  if (!ms) return '--';
+  const d = new Date(Number(ms));
+  if (isNaN(d)) return ms;
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+
+function render(dev) {
+  if (!dev) {
+    devName.textContent = 'No Device';
+    lastSeen.textContent = 'Data nahi mila';
+    return;
+  }
+  devName.textContent = dev.device_name || 'No Device';
+  devDrop.textContent = '📱 ' + (dev.device_name || 'Device');
+  lastSeen.textContent = fmtTime(dev.last_seen);
+  status.textContent = dev.status || '?';
+  battery.textContent = dev.battery != null
+    ? `${dev.battery} %${dev.is_charging ? ' ⚡' : ''}`
+    : '-- %';
+  address.textContent = dev.address || 'Location not available';
+  locTime.textContent = fmtTime(dev.time);
+  infoText = [
+    `Device: ${dev.device_name || '-'}`,
+    `Device ID: ${dev.device_id || '-'}`,
+    `Android: ${dev.android_version || '-'}`,
+    `Status: ${dev.status || '-'}`,
+    `Charging: ${dev.is_charging ? 'Yes' : 'No'}`,
+    `Battery Updated: ${fmtTime(dev.battery_updated_at)}`,
+    `Lat/Lng: ${dev.lat ?? '-'}, ${dev.lng ?? '-'}`
+  ].join('\n');
+}
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) return location.href = 'index.html';
+  uid = user.uid;
+  onValue(ref(db, `device/${uid}`), (snap) => render(snap.val()), (err) => {
+    lastSeen.textContent = 'Load error: ' + err.message;
+  });
+});
+
+window.loadData = async () => {
+  if (!uid) return;
+  try {
+    const snap = await get(ref(db, `device/${uid}`));
+    render(snap.val());
+  } catch (e) {
+    lastSeen.textContent = 'Load error: ' + e.message;
+  }
+};
+
+window.doLogout = async () => {
+  await signOut(auth);
+  location.href = 'index.html';
+};
+</script>
+</body>
+</html>
