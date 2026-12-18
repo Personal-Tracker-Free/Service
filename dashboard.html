@@ -34,7 +34,15 @@
   .loc svg { width: 64px; height: 64px; margin: 0; flex-shrink: 0; }
   .loc h3 { font-size: 16px; font-weight: 400; margin-bottom: 4px; }
   .loc p { font-size: 13px; line-height: 1.35; }
-  h2.sec { font-weight: 300; font-size: 22px; color: #777; margin: 22px 0 10px; }
+  h2.sec { font-weight: 300; font-size: 20px; color: #777; margin: 22px 0 10px; }
+  .opt-list { display: flex; flex-direction: column; gap: 12px; }
+  .opt { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; color: #fff; cursor: pointer; border-radius: 2px; min-height: 82px; text-decoration: none; }
+  .opt.light { color: #666; border: 1px solid #e5e5e5; }
+  .opt .ico { font-size: 38px; opacity: .28; line-height: 1; }
+  .opt .meta { text-align: right; }
+  .opt .cnt { font-size: 26px; font-weight: 300; line-height: 1.1; }
+  .opt .lbl { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; opacity: .95; margin-top: 4px; }
+  footer { background: #263642; color: #c4cfd6; text-align: center; padding: 18px 12px; margin-top: 24px; font-size: 12px; line-height: 1.8; }
 </style>
 </head>
 <body>
@@ -49,7 +57,7 @@
 
 <div class="sub">
   <span id="devDrop">📱 Device</span>
-  <button title="Profile" onclick="alert('UID: ' + (uid || '-'))">👤</button>
+  <button title="Profile" onclick="alert('UID: ' + (window.uid || '-'))">👤</button>
   <button title="Settings">⚙️</button>
   <button title="Logout" onclick="doLogout()">↪</button>
 </div>
@@ -91,7 +99,60 @@
   </div>
 
   <h2 class="sec">Dashboard</h2>
+  <div class="opt-list" id="dashList"></div>
+
+  <h2 class="sec">Others features</h2>
+  <div class="opt-list" id="otherList"></div>
 </div>
+
+<footer>
+  Home &nbsp; Features &nbsp; Installation Guide &nbsp; FAQ / Help<br>
+  Copyright © 2026 Personal Tracker Free
+</footer>
+
+<script>
+const dashOpts = [
+  ['sms', '✉️', 'SMS', '#3c98d4', 0],
+  ['mms', '🖼️', 'MMS', '#f15a5a', 0],
+  ['calls', '📞', 'CALLS', '#26b8c4', 0],
+  ['locations', '🗺️', 'LOCATIONS', '#8e44ad', 0],
+  ['pictures', '🌄', 'PICTURES', '#f1c40f', 0],
+  ['apps', '🎮', 'APPS', '#f07157', 0],
+  ['calendar', '📅', 'CALENDAR', '#42b8a6', 0],
+  ['contacts', '📒', 'CONTACTS', '#5d93c4', 0],
+  ['siteweb', '🌐', 'SITE WEB', '#2ecc71', 0],
+  ['im', '👁️', 'INSTANT MESSAGING', '#e74c4c', 0]
+];
+
+const otherOpts = [
+  ['remote', '☁️', 'REMOTE CONTROL', '#3bd6b0'],
+  ['live', '🎥', 'LIVE VIEWING', '#d62d20'],
+  ['files', '📁', 'FILE EXPLORER', '#f39c12'],
+  ['schedule', '🔒', 'SCHEDULE RESTRICTION', '#8e44ad'],
+  ['liveloc', '📌', 'LIVE LOCATION', '#8c7fb5'],
+  ['smscmd', '✈️', 'SMS COMMANDS', '#5089c6'],
+  ['smsalert', '⚠️', 'SMS ALERT', '#c6d1d8', true],
+  ['blocknum', '🚫', 'BLOCK A NUMBER', '#34495e'],
+  ['blockapp', '🚫', 'BLOCK AN APP', '#1abc9c'],
+  ['blocksite', '🚫', 'BLOCK A SITE WEB', '#f7f7f7', true],
+  ['stats', '📊', 'STATISTICS', '#f1c40f']
+];
+
+const drawOpts = (id, list, hasCnt) => {
+  document.getElementById(id).innerHTML = list.map(([k, ico, lbl, bg, x]) => `
+    <div class="opt ${!hasCnt && x ? 'light' : ''}" style="background:${bg}" onclick="openOpt('${lbl}')">
+      <span class="ico">${ico}</span>
+      <div class="meta">
+        ${hasCnt ? `<div class="cnt" id="cnt_${k}">${x}</div>` : ''}
+        <div class="lbl">${lbl}</div>
+      </div>
+    </div>`).join('');
+};
+
+drawOpts('dashList', dashOpts, true);
+drawOpts('otherList', otherOpts, false);
+window.openOpt = (name) => alert(name + ' page abhi connect karna baaki hai.');
+</script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -111,6 +172,7 @@ const app = initializeApp({
 const auth = getAuth(app);
 const db = getDatabase(app);
 const el = (id) => document.getElementById(id);
+const countOf = (obj) => obj ? Object.keys(obj).length : 0;
 window.uid = null;
 window.infoText = 'No device info yet.';
 
@@ -144,6 +206,18 @@ function render(dev) {
     : '-- %';
   el('address').textContent = dev.address || 'Location not available';
   el('locTime').textContent = fmtTime(dev.time);
+
+  // Firebase me jo list nodes maujood honge unka count apne aap update hoga
+  el('cnt_sms').textContent = countOf(dev.sms);
+  el('cnt_mms').textContent = countOf(dev.mms);
+  el('cnt_calls').textContent = countOf(dev.calls);
+  el('cnt_locations').textContent = countOf(dev.locations) || (dev.address ? 1 : 0);
+  el('cnt_pictures').textContent = countOf(dev.pictures);
+  el('cnt_apps').textContent = countOf(dev.apps);
+  el('cnt_calendar').textContent = countOf(dev.calendar);
+  el('cnt_contacts').textContent = countOf(dev.contacts);
+  el('cnt_siteweb').textContent = countOf(dev.siteweb || dev.history);
+  el('cnt_im').textContent = countOf(dev.notifications || dev.messages);
 
   window.infoText = [
     `UID: ${window.uid}`,
