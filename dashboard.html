@@ -17,7 +17,7 @@
   .card { background: #fff; border: 1px solid #e2e2e2; padding: 14px; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
   .dev { color: #3a96c7; font-size: 17px; font-weight: 500; }
-  .time { font-size: 12px; color: #999; margin-top: 2px; }
+  .time { font-size: 12px; color: #999; margin-top: 2px; word-break: break-all; }
   .acts { display: flex; gap: 10px; }
   .cbtn { width: 32px; height: 32px; border-radius: 50%; background: #fff; font-size: 14px; cursor: pointer; }
   .info { border: 1px solid #e0b84c; color: #e0b84c; }
@@ -25,10 +25,11 @@
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
   .tile { color: #fff; padding: 14px 10px 8px; display: flex; flex-direction: column; justify-content: space-between; min-height: 140px; }
   .t-grey { background: #9aa5b1; }
+  .t-green { background: #4caf50; }
   .t-red { background: #d9534f; }
   .t-blue { background: #5692c4; min-height: 145px; }
   .tile svg { width: 58px; height: 58px; margin: 12px auto; fill: #fff; }
-  .tfoot { display: flex; justify-content: space-between; font-size: 13px; margin-top: 8px; }
+  .tfoot { display: flex; justify-content: space-between; font-size: 13px; margin-top: 8px; text-transform: capitalize; }
   .loc { display: flex; gap: 12px; align-items: center; }
   .loc svg { width: 64px; height: 64px; margin: 0; flex-shrink: 0; }
   .loc h3 { font-size: 16px; font-weight: 400; margin-bottom: 4px; }
@@ -48,7 +49,7 @@
 
 <div class="sub">
   <span id="devDrop">📱 Device</span>
-  <button title="Profile">👤</button>
+  <button title="Profile" onclick="alert('UID: ' + (uid || '-'))">👤</button>
   <button title="Settings">⚙️</button>
   <button title="Logout" onclick="doLogout()">↪</button>
 </div>
@@ -58,7 +59,7 @@
     <div class="head">
       <div>
         <div class="dev" id="devName">Loading...</div>
-        <div class="time" id="lastSeen">--</div>
+        <div class="time" id="lastSeen">Connecting...</div>
       </div>
       <div class="acts">
         <button class="cbtn info" onclick="alert(infoText)">i</button>
@@ -67,9 +68,9 @@
     </div>
 
     <div class="grid">
-      <div class="tile t-grey">
+      <div class="tile t-grey" id="statusTile">
         <svg viewBox="0 0 24 24"><path d="M2 18h2v2H2v-2zm4-3h2v5H6v-5zm4-3h2v8h-2v-8zm4-4h2v12h-2V8zm4-5h2v17h-2V3z"/></svg>
-        <div class="tfoot"><span>Online status</span><b id="status">?</b></div>
+        <div class="tfoot"><span>Online status</span><b id="statusText">?</b></div>
       </div>
       <div class="tile t-red">
         <svg viewBox="0 0 24 24"><path d="M16 7H4c-1.1 0-2 .9-2 2v6c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-1h2v-4h-2V9c0-1.1-.9-2-2-2zm0 8H4V9h12v6z"/></svg>
@@ -110,7 +111,7 @@ const app = initializeApp({
 const auth = getAuth(app);
 const db = getDatabase(app);
 const el = (id) => document.getElementById(id);
-let uid = null;
+window.uid = null;
 window.infoText = 'No device info yet.';
 
 const fmtTime = (ms) => {
@@ -123,24 +124,33 @@ const fmtTime = (ms) => {
 
 function render(dev) {
   if (!dev) {
-    el('devName').textContent = 'No Device';
-    el('lastSeen').textContent = 'Data nahi mila';
+    el('devName').textContent = 'No Device Data';
+    el('lastSeen').textContent = 'Path empty: device/' + window.uid;
+    el('statusText').textContent = 'offline';
+    el('statusTile').className = 'tile t-grey';
     return;
   }
+
+  const st = (dev.status || 'unknown').toString().trim().toLowerCase();
+  const seen = dev.last_seen ?? dev.Last_seen;
+
   el('devName').textContent = dev.device_name || 'No Device';
   el('devDrop').textContent = '📱 ' + (dev.device_name || 'Device');
-  el('lastSeen').textContent = fmtTime(dev.last_seen);
-  el('status').textContent = dev.status || '?';
+  el('lastSeen').textContent = fmtTime(seen);
+  el('statusText').textContent = st;
+  el('statusTile').className = 'tile ' + (st === 'online' ? 't-green' : 't-grey');
   el('battery').textContent = dev.battery != null
     ? `${dev.battery} %${dev.is_charging ? ' ⚡' : ''}`
     : '-- %';
   el('address').textContent = dev.address || 'Location not available';
   el('locTime').textContent = fmtTime(dev.time);
-  infoText = [
+
+  window.infoText = [
+    `UID: ${window.uid}`,
     `Device: ${dev.device_name || '-'}`,
     `Device ID: ${dev.device_id || '-'}`,
     `Android: ${dev.android_version || '-'}`,
-    `Status: ${dev.status || '-'}`,
+    `Status: ${st}`,
     `Charging: ${dev.is_charging ? 'Yes' : 'No'}`,
     `Battery Updated: ${fmtTime(dev.battery_updated_at)}`,
     `Lat/Lng: ${dev.lat ?? '-'}, ${dev.lng ?? '-'}`
@@ -149,19 +159,19 @@ function render(dev) {
 
 onAuthStateChanged(auth, (user) => {
   if (!user) return location.href = 'index.html';
-  uid = user.uid;
-  onValue(ref(db, `device/${uid}`), (snap) => render(snap.val()), (err) => {
-    el('lastSeen').textContent = 'Load error: ' + err.message;
+  window.uid = user.uid;
+  onValue(ref(db, `device/${window.uid}`), (snap) => render(snap.val()), (err) => {
+    el('lastSeen').textContent = 'Error: ' + err.message;
   });
 });
 
 window.loadData = async () => {
-  if (!uid) return;
+  if (!window.uid) return;
   try {
-    const snap = await get(ref(db, `device/${uid}`));
+    const snap = await get(ref(db, `device/${window.uid}`));
     render(snap.val());
   } catch (e) {
-    el('lastSeen').textContent = 'Load error: ' + e.message;
+    el('lastSeen').textContent = 'Error: ' + e.message;
   }
 };
 
