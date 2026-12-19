@@ -86,7 +86,7 @@
       </div>
     </div>
 
-    <div class="tile t-blue">
+    <div class="tile t-blue" style="cursor:pointer" onclick="openOpt('locations')">
       <div class="loc">
         <svg viewBox="0 0 24 24"><path d="M15 4L9 2 3 4.5v15L9 17l6 2 6-2.5v-15L15 4zm-6 11l-4 1.5V6l4-1.5V15zm6 2l-4-1.3V4.3L15 5.6V17zm4-1.8l-2 .8V5.6l2-.8v10.4z"/></svg>
         <div>
@@ -138,9 +138,34 @@ const otherOpts = [
   ['stats', '📊', 'STATISTICS', '#f1c40f']
 ];
 
+// Har button kis HTML page par redirect hoga
+const pageMap = {
+  sms: 'sms.html',
+  mms: 'mms.html',
+  calls: 'calls.html',
+  locations: 'locations.html',
+  pictures: 'pictures.html',
+  apps: 'apps.html',
+  calendar: 'calendar.html',
+  contacts: 'contacts.html',
+  siteweb: 'siteweb.html',
+  im: 'im.html',
+  remote: 'remote.html',
+  live: 'live.html',
+  files: 'files.html',
+  schedule: 'schedule.html',
+  liveloc: 'liveloc.html',
+  smscmd: 'smscmd.html',
+  smsalert: 'smsalert.html',
+  blocknum: 'blocknum.html',
+  blockapp: 'blockapp.html',
+  blocksite: 'blocksite.html',
+  stats: 'stats.html'
+};
+
 const drawOpts = (id, list, hasCnt) => {
   document.getElementById(id).innerHTML = list.map(([k, ico, lbl, bg, x]) => `
-    <div class="opt ${!hasCnt && x ? 'light' : ''}" style="background:${bg}" onclick="openOpt('${lbl}')">
+    <div class="opt ${!hasCnt && x ? 'light' : ''}" style="background:${bg}" onclick="openOpt('${k}')">
       <span class="ico">${ico}</span>
       <div class="meta">
         ${hasCnt ? `<div class="cnt" id="cnt_${k}">${x}</div>` : ''}
@@ -151,7 +176,15 @@ const drawOpts = (id, list, hasCnt) => {
 
 drawOpts('dashList', dashOpts, true);
 drawOpts('otherList', otherOpts, false);
-window.openOpt = (name) => alert(name + ' page abhi connect karna baaki hai.');
+
+window.openOpt = (key) => {
+  const target = pageMap[key];
+  if (target) {
+    window.location.href = target;
+  } else {
+    alert(key + ' page abhi connect karna baaki hai.');
+  }
+};
 </script>
 
 <script type="module">
