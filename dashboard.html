@@ -3,65 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Personal Tracker Free</title>
-<style>
-  * { box-sizing: border-box; font-family: system-ui, sans-serif; margin: 0; padding: 0; }
-  body { background: #f5f5f5; color: #333; }
-  .top { background: #263642; color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
-  .brand { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 500; }
-  .brand .dot { width: 22px; height: 22px; border-radius: 50%; background: #3bb2e6; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
-  .brand small { display: block; font-size: 11px; text-align: right; line-height: 0.7; opacity: .9; }
-  .sub { background: #364754; color: #d0d7dc; padding: 10px 14px; display: flex; justify-content: flex-end; align-items: center; gap: 18px; font-size: 13px; }
-  .sub button { background: none; border: 0; color: #d0d7dc; font-size: 16px; cursor: pointer; }
-  .wrap { padding: 14px; max-width: 520px; margin: auto; }
-  .card { background: #fff; border: 1px solid #e2e2e2; padding: 14px; }
-  .head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
-  .dev { color: #3a96c7; font-size: 17px; font-weight: 500; }
-  .time { font-size: 12px; color: #999; margin-top: 2px; word-break: break-all; }
-  .acts { display: flex; gap: 10px; }
-  .cbtn { width: 32px; height: 32px; border-radius: 50%; background: #fff; font-size: 14px; cursor: pointer; }
-  .info { border: 1px solid #e0b84c; color: #e0b84c; }
-  .ref { border: 1px solid #d9534f; color: #d9534f; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-  .tile { color: #fff; padding: 14px 10px 8px; display: flex; flex-direction: column; justify-content: space-between; min-height: 140px; }
-  .t-grey { background: #9aa5b1; }
-  .t-green { background: #4caf50; }
-  .t-red { background: #d9534f; }
-  .t-blue { background: #5692c4; min-height: 145px; }
-  .tile svg { width: 58px; height: 58px; margin: 12px auto; fill: #fff; }
-  .tfoot { display: flex; justify-content: space-between; font-size: 13px; margin-top: 8px; text-transform: capitalize; }
-  .loc { display: flex; gap: 12px; align-items: center; }
-  .loc svg { width: 64px; height: 64px; margin: 0; flex-shrink: 0; }
-  .loc h3 { font-size: 16px; font-weight: 400; margin-bottom: 4px; }
-  .loc p { font-size: 13px; line-height: 1.35; }
-  h2.sec { font-weight: 300; font-size: 20px; color: #777; margin: 22px 0 10px; }
-  .opt-list { display: flex; flex-direction: column; gap: 12px; }
-  .opt { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; color: #fff; cursor: pointer; border-radius: 2px; min-height: 82px; text-decoration: none; }
-  .opt.light { color: #666; border: 1px solid #e5e5e5; }
-  .opt .ico { font-size: 38px; opacity: .28; line-height: 1; }
-  .opt .meta { text-align: right; }
-  .opt .cnt { font-size: 26px; font-weight: 300; line-height: 1.1; }
-  .opt .lbl { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; opacity: .95; margin-top: 4px; }
-  footer { background: #263642; color: #c4cfd6; text-align: center; padding: 18px 12px; margin-top: 24px; font-size: 12px; line-height: 1.8; }
-</style>
+<title>Dashboard - Personal Tracker Free</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-<div class="top">
-  <div class="brand">
-    <span class="dot">P</span>
-    <div>Personal<b>Tracker</b><small>free</small></div>
-  </div>
-  <span style="font-size:22px;cursor:pointer">☰</span>
-</div>
-
-<div class="sub">
-  <span id="devDrop">📱 Device</span>
-  <button title="Profile" onclick="alert('UID: ' + (window.uid || '-'))">👤</button>
-  <button title="Settings">⚙️</button>
-  <button title="Logout" onclick="doLogout()">↪</button>
-</div>
-
 <div class="wrap">
   <div class="card">
     <div class="head">
@@ -70,11 +15,10 @@
         <div class="time" id="lastSeen">Connecting...</div>
       </div>
       <div class="acts">
-        <button class="cbtn info" onclick="alert(infoText)">i</button>
-        <button class="cbtn ref" onclick="loadData()">↻</button>
+        <button class="cbtn info" onclick="alert(window.infoText || 'No info')">i</button>
+        <button class="cbtn ref" id="refBtn">↻</button>
       </div>
     </div>
-
     <div class="grid">
       <div class="tile t-grey" id="statusTile">
         <svg viewBox="0 0 24 24"><path d="M2 18h2v2H2v-2zm4-3h2v5H6v-5zm4-3h2v8h-2v-8zm4-4h2v12h-2V8zm4-5h2v17h-2V3z"/></svg>
@@ -85,137 +29,54 @@
         <div class="tfoot"><span>Battery</span><b id="battery">-- %</b></div>
       </div>
     </div>
-
-    <div class="tile t-blue" style="cursor:pointer" onclick="openOpt('locations')">
+    <a class="tile t-blue" href="locations.html">
       <div class="loc">
         <svg viewBox="0 0 24 24"><path d="M15 4L9 2 3 4.5v15L9 17l6 2 6-2.5v-15L15 4zm-6 11l-4 1.5V6l4-1.5V15zm6 2l-4-1.3V4.3L15 5.6V17zm4-1.8l-2 .8V5.6l2-.8v10.4z"/></svg>
-        <div>
-          <h3>Location</h3>
-          <p id="address">Waiting for location...</p>
-        </div>
+        <div><h3>Location</h3><p id="address">Waiting for location...</p></div>
       </div>
       <div class="tfoot"><span>Last location</span><span id="locTime">--</span></div>
-    </div>
+    </a>
   </div>
-
   <h2 class="sec">Dashboard</h2>
   <div class="opt-list" id="dashList"></div>
-
   <h2 class="sec">Others features</h2>
   <div class="opt-list" id="otherList"></div>
 </div>
-
-<footer>
-  Home &nbsp; Features &nbsp; Installation Guide &nbsp; FAQ / Help<br>
-  Copyright © 2026 Personal Tracker Free
-</footer>
-
-<script>
-const dashOpts = [
-  ['sms', '✉️', 'SMS', '#3c98d4', 0],
-  ['mms', '🖼️', 'MMS', '#f15a5a', 0],
-  ['calls', '📞', 'CALLS', '#26b8c4', 0],
-  ['locations', '🗺️', 'LOCATIONS', '#8e44ad', 0],
-  ['pictures', '🌄', 'PICTURES', '#f1c40f', 0],
-  ['apps', '🎮', 'APPS', '#f07157', 0],
-  ['calendar', '📅', 'CALENDAR', '#42b8a6', 0],
-  ['contacts', '📒', 'CONTACTS', '#5d93c4', 0],
-  ['siteweb', '🌐', 'SITE WEB', '#2ecc71', 0],
-  ['im', '👁️', 'INSTANT MESSAGING', '#e74c4c', 0]
-];
-
-const otherOpts = [
-  ['remote', '☁️', 'REMOTE CONTROL', '#3bd6b0'],
-  ['live', '🎥', 'LIVE VIEWING', '#d62d20'],
-  ['files', '📁', 'FILE EXPLORER', '#f39c12'],
-  ['schedule', '🔒', 'SCHEDULE RESTRICTION', '#8e44ad'],
-  ['liveloc', '📌', 'LIVE LOCATION', '#8c7fb5'],
-  ['smscmd', '✈️', 'SMS COMMANDS', '#5089c6'],
-  ['smsalert', '⚠️', 'SMS ALERT', '#c6d1d8', true],
-  ['blocknum', '🚫', 'BLOCK A NUMBER', '#34495e'],
-  ['blockapp', '🚫', 'BLOCK AN APP', '#1abc9c'],
-  ['blocksite', '🚫', 'BLOCK A SITE WEB', '#f7f7f7', true],
-  ['stats', '📊', 'STATISTICS', '#f1c40f']
-];
-
-// Har button kis HTML page par redirect hoga
-const pageMap = {
-  sms: 'sms.html',
-  mms: 'mms.html',
-  calls: 'calls.html',
-  locations: 'locations.html',
-  pictures: 'pictures.html',
-  apps: 'apps.html',
-  calendar: 'calendar.html',
-  contacts: 'contacts.html',
-  siteweb: 'siteweb.html',
-  im: 'im.html',
-  remote: 'remote.html',
-  live: 'live.html',
-  files: 'files.html',
-  schedule: 'schedule.html',
-  liveloc: 'liveloc.html',
-  smscmd: 'smscmd.html',
-  smsalert: 'smsalert.html',
-  blocknum: 'blocknum.html',
-  blockapp: 'blockapp.html',
-  blocksite: 'blocksite.html',
-  stats: 'stats.html'
-};
-
-const drawOpts = (id, list, hasCnt) => {
-  document.getElementById(id).innerHTML = list.map(([k, ico, lbl, bg, x]) => `
-    <div class="opt ${!hasCnt && x ? 'light' : ''}" style="background:${bg}" onclick="openOpt('${k}')">
-      <span class="ico">${ico}</span>
-      <div class="meta">
-        ${hasCnt ? `<div class="cnt" id="cnt_${k}">${x}</div>` : ''}
-        <div class="lbl">${lbl}</div>
-      </div>
-    </div>`).join('');
-};
-
-drawOpts('dashList', dashOpts, true);
-drawOpts('otherList', otherOpts, false);
-
-window.openOpt = (key) => {
-  const target = pageMap[key];
-  if (target) {
-    window.location.href = target;
-  } else {
-    alert(key + ' page abhi connect karna baaki hai.');
-  }
-};
-</script>
-
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { el, countOf, totalNotifs, fmtTime, initPage, refreshDevice } from "./app.js";
 
-const app = initializeApp({
-  apiKey: "AIzaSyAHRoh-U86uZ_KmnhB6guDx6fjiRaFI4Bo",
-  authDomain: "new-project-c1917.firebaseapp.com",
-  databaseURL: "https://new-project-c1917-default-rtdb.firebaseio.com",
-  projectId: "new-project-c1917",
-  storageBucket: "new-project-c1917.firebasestorage.app",
-  messagingSenderId: "260265771734",
-  appId: "1:260265771734:android:fa37bc620109bd3436bf77"
-});
+const dashOpts = [
+  ['sms','✉️','SMS','#3c98d4','sms.html'],
+  ['mms','🖼️','MMS','#f15a5a','mms.html'],
+  ['calls','📞','CALLS','#26b8c4','calls.html'],
+  ['locations','🗺️','LOCATIONS','#8e44ad','locations.html'],
+  ['pictures','🌄','PICTURES','#f1c40f','pictures.html'],
+  ['apps','🎮','APPS','#f07157','apps.html'],
+  ['calendar','📅','CALENDAR','#42b8a6','calendar.html'],
+  ['contacts','📒','CONTACTS','#5d93c4','contacts.html'],
+  ['siteweb','🌐','SITE WEB','#2ecc71','siteweb.html'],
+  ['im','👁️','INSTANT MESSAGING','#e74c4c','im.html']
+];
+const otherOpts = [
+  ['remote','☁️','REMOTE CONTROL','#3bd6b0','remote.html'],
+  ['live','🎥','LIVE VIEWING','#d62d20','live.html'],
+  ['files','📁','FILE EXPLORER','#f39c12','files.html'],
+  ['schedule','🔒','SCHEDULE RESTRICTION','#8e44ad','schedule.html'],
+  ['liveloc','📌','LIVE LOCATION','#8c7fb5','liveloc.html'],
+  ['smscmd','✈️','SMS COMMANDS','#5089c6','smscmd.html'],
+  ['smsalert','⚠️','SMS ALERT','#c6d1d8','smsalert.html',true],
+  ['blocknum','🚫','BLOCK A NUMBER','#34495e','blocknum.html'],
+  ['blockapp','🚫','BLOCK AN APP','#1abc9c','blockapp.html'],
+  ['blocksite','🚫','BLOCK A SITE WEB','#f7f7f7','blocksite.html',true],
+  ['stats','📊','STATISTICS','#f1c40f','stats.html']
+];
 
-const auth = getAuth(app);
-const db = getDatabase(app);
-const el = (id) => document.getElementById(id);
-const countOf = (obj) => obj ? Object.keys(obj).length : 0;
-window.uid = null;
-window.infoText = 'No device info yet.';
-
-const fmtTime = (ms) => {
-  if (!ms) return '--';
-  const d = new Date(Number(ms));
-  if (isNaN(d)) return ms;
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
+el('dashList').innerHTML = dashOpts.map(([k,ico,lbl,bg,href]) =>
+  `<a class="opt" style="background:${bg}" href="${href}"><span class="ico">${ico}</span><div class="meta"><div class="cnt" id="cnt_${k}">0</div><div class="lbl">${lbl}</div></div></a>`
+).join('');
+el('otherList').innerHTML = otherOpts.map(([k,ico,lbl,bg,href,light]) =>
+  `<a class="opt ${light?'light':''}" style="background:${bg}" href="${href}"><span class="ico">${ico}</span><div class="meta"><div class="lbl">${lbl}</div></div></a>`
+).join('');
 
 function render(dev) {
   if (!dev) {
@@ -225,32 +86,28 @@ function render(dev) {
     el('statusTile').className = 'tile t-grey';
     return;
   }
-
   const st = (dev.status || 'unknown').toString().trim().toLowerCase();
   const seen = dev.last_seen ?? dev.Last_seen;
+  const notifs = dev.notifications || {};
 
   el('devName').textContent = dev.device_name || 'No Device';
-  el('devDrop').textContent = '📱 ' + (dev.device_name || 'Device');
   el('lastSeen').textContent = fmtTime(seen);
   el('statusText').textContent = st;
   el('statusTile').className = 'tile ' + (st === 'online' ? 't-green' : 't-grey');
-  el('battery').textContent = dev.battery != null
-    ? `${dev.battery} %${dev.is_charging ? ' ⚡' : ''}`
-    : '-- %';
+  el('battery').textContent = dev.battery != null ? `${dev.battery} %${dev.is_charging ? ' ⚡' : ''}` : '-- %';
   el('address').textContent = dev.address || 'Location not available';
   el('locTime').textContent = fmtTime(dev.time);
 
-  // Firebase me jo list nodes maujood honge unka count apne aap update hoga
-  el('cnt_sms').textContent = countOf(dev.sms);
+  el('cnt_sms').textContent = countOf(dev.sms) + countOf(notifs.com_google_android_apps_messaging);
   el('cnt_mms').textContent = countOf(dev.mms);
-  el('cnt_calls').textContent = countOf(dev.calls);
+  el('cnt_calls').textContent = countOf(dev.songs) + countOf(notifs.com_android_contacts);
   el('cnt_locations').textContent = countOf(dev.locations) || (dev.address ? 1 : 0);
   el('cnt_pictures').textContent = countOf(dev.pictures);
-  el('cnt_apps').textContent = countOf(dev.apps);
+  el('cnt_apps').textContent = countOf(notifs);
   el('cnt_calendar').textContent = countOf(dev.calendar);
-  el('cnt_contacts').textContent = countOf(dev.contacts);
+  el('cnt_contacts').textContent = countOf(dev.contacts) + countOf(notifs.com_android_contacts);
   el('cnt_siteweb').textContent = countOf(dev.siteweb || dev.history);
-  el('cnt_im').textContent = countOf(dev.notifications || dev.messages);
+  el('cnt_im').textContent = totalNotifs(notifs);
 
   window.infoText = [
     `UID: ${window.uid}`,
@@ -264,28 +121,8 @@ function render(dev) {
   ].join('\n');
 }
 
-onAuthStateChanged(auth, (user) => {
-  if (!user) return location.href = 'index.html';
-  window.uid = user.uid;
-  onValue(ref(db, `device/${window.uid}`), (snap) => render(snap.val()), (err) => {
-    el('lastSeen').textContent = 'Error: ' + err.message;
-  });
-});
-
-window.loadData = async () => {
-  if (!window.uid) return;
-  try {
-    const snap = await get(ref(db, `device/${window.uid}`));
-    render(snap.val());
-  } catch (e) {
-    el('lastSeen').textContent = 'Error: ' + e.message;
-  }
-};
-
-window.doLogout = async () => {
-  await signOut(auth);
-  location.href = 'index.html';
-};
+el('refBtn').onclick = () => refreshDevice(render);
+initPage(render);
 </script>
 </body>
 </html>

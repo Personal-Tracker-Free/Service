@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MMS - Personal Tracker Free</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="dashboard.html">Dashboard</a> › MMS</div>
+  <div class="vhead">
+    <h3>MMS</h3>
+    <a class="back-btn" href="dashboard.html">← Back</a>
+  </div>
+  
+  <div id="detailBody"><div class="empty">Loading...</div></div>
+</div>
+<script type="module">
+import { el, initPage } from "./app.js";
+initPage(() => {
+  el('detailBody').innerHTML = '<div class="empty">Is section ke liye Firebase mein abhi koi data save nahi hai.</div>';
+});
+</script>
+</body>
+</html>

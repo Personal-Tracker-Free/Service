@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Location - Personal Tracker Free</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="dashboard.html">Dashboard</a> › Live Location</div>
+  <div class="vhead">
+    <h3>Live Location</h3>
+    <a class="back-btn" href="dashboard.html">← Back</a>
+  </div>
+  
+  <div id="detailBody"><div class="empty">Loading...</div></div>
+</div>
+<script type="module">
+import { el, esc, fmtTime, initPage } from "./app.js";
+initPage((dev) => {
+  const d = dev || {};
+  const hasLat = d.lat != null && d.lng != null;
+  const mapUrl = hasLat ? `https://maps.google.com/?q=${d.lat},${d.lng}` : '';
+  el('detailBody').innerHTML = `<div class="msg-item" style="border-left-color:#8e44ad">
+    <div class="mtitle">📍 ${esc(d.device_name || 'Device')}</div>
+    <div class="mtext">${esc(d.address || 'Location not available')}</div>
+    <div class="mtime"><span>Lat/Lng: ${esc(d.lat ?? '-')}, ${esc(d.lng ?? '-')}</span><span>${fmtTime(d.time)}</span></div>
+    ${hasLat ? `<a class="btn-link" href="${mapUrl}" target="_blank">Open in Google Maps</a>` : ''}
+  </div>`;
+});
+</script>
+</body>
+</html>

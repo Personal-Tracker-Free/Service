@@ -26,82 +26,45 @@
 </style>
 </head>
 <body>
-
 <div class="box">
   <div class="brand">
     <h1>Personal Tracker Free</h1>
     <p id="sub">Apne account mein login karein</p>
   </div>
-
   <div class="tabs" id="tabs">
     <button class="active" onclick="show('login')">Login</button>
     <button onclick="show('signup')">Sign Up</button>
   </div>
-
   <form id="login">
     <input type="email" id="lEmail" placeholder="Email address" required>
     <input type="password" id="lPass" placeholder="Password" required>
     <button class="btn" type="submit">Login</button>
     <div class="link" onclick="show('forgot')">Password bhool gaye?</div>
   </form>
-
   <form id="signup" class="hide">
     <input type="text" id="sName" placeholder="Full name" required>
     <input type="email" id="sEmail" placeholder="Email address" required>
     <input type="password" id="sPass" placeholder="Password (min 6 char)" minlength="6" required>
     <button class="btn" type="submit">Create Account</button>
   </form>
-
   <form id="forgot" class="hide">
     <input type="email" id="fEmail" placeholder="Registered email" required>
     <button class="btn" type="submit">Reset Link Bhejein</button>
     <div class="link" onclick="show('login')">← Login par wapas jayein</div>
   </form>
-
   <div id="msg" class="msg"></div>
 </div>
-
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword,
-  createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { auth } from "./app.js";
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyAHRoh-U86uZ_KmnhB6guDx6fjiRaFI4Bo",
-  authDomain: "new-project-c1917.firebaseapp.com",
-  databaseURL: "https://new-project-c1917-default-rtdb.firebaseio.com",
-  projectId: "new-project-c1917",
-  storageBucket: "new-project-c1917.firebasestorage.app",
-  messagingSenderId: "260265771734",
-  appId: "1:260265771734:android:fa37bc620109bd3436bf77"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
 const msg = document.getElementById('msg');
+const showMsg = (t, ok = true) => { msg.textContent = t; msg.className = 'msg ' + (ok ? 'ok' : 'err'); };
+onAuthStateChanged(auth, (u) => { if (u) location.href = 'dashboard.html'; });
 
-const showMsg = (text, ok = true) => {
-  msg.textContent = text;
-  msg.className = 'msg ' + (ok ? 'ok' : 'err');
-};
-
-// Auto-redirect agar pehle se login ho
-onAuthStateChanged(auth, (user) => {
-  if (user) location.href = 'dashboard.html';
-});
-
-// Tab switching
-const subText = {
-  login: 'Apne account mein login karein',
-  signup: 'Naya free account banayein',
-  forgot: 'Password reset karne ke liye email dalein'
-};
+const subText = { login: 'Apne account mein login karein', signup: 'Naya free account banayein', forgot: 'Password reset karne ke liye email dalein' };
 window.show = (view) => {
-  ['login', 'signup', 'forgot'].forEach(id =>
-    document.getElementById(id).classList.toggle('hide', id !== view)
-  );
+  ['login','signup','forgot'].forEach(id => document.getElementById(id).classList.toggle('hide', id !== view));
   document.getElementById('tabs').classList.toggle('hide', view === 'forgot');
   const btns = document.querySelectorAll('.tabs button');
   btns[0].classList.toggle('active', view === 'login');
@@ -110,38 +73,23 @@ window.show = (view) => {
   msg.className = 'msg';
 };
 
-// Login
 document.getElementById('login').onsubmit = async (e) => {
   e.preventDefault();
-  try {
-    await signInWithEmailAndPassword(auth, lEmail.value.trim(), lPass.value);
-    showMsg('Login successful! Redirect ho raha hai...');
-  } catch (err) {
-    showMsg(err.message.replace('Firebase: ', ''), false);
-  }
+  try { await signInWithEmailAndPassword(auth, lEmail.value.trim(), lPass.value); showMsg('Login successful!'); }
+  catch (err) { showMsg(err.message.replace('Firebase: ', ''), false); }
 };
-
-// Sign Up
 document.getElementById('signup').onsubmit = async (e) => {
   e.preventDefault();
   try {
     const res = await createUserWithEmailAndPassword(auth, sEmail.value.trim(), sPass.value);
     await updateProfile(res.user, { displayName: sName.value.trim() });
-    showMsg('Account ban gaya! Redirect ho raha hai...');
-  } catch (err) {
-    showMsg(err.message.replace('Firebase: ', ''), false);
-  }
+    showMsg('Account ban gaya!');
+  } catch (err) { showMsg(err.message.replace('Firebase: ', ''), false); }
 };
-
-// Forgot Password
 document.getElementById('forgot').onsubmit = async (e) => {
   e.preventDefault();
-  try {
-    await sendPasswordResetEmail(auth, fEmail.value.trim());
-    showMsg('Reset link tumhare email par bhej diya gaya hai.');
-  } catch (err) {
-    showMsg(err.message.replace('Firebase: ', ''), false);
-  }
+  try { await sendPasswordResetEmail(auth, fEmail.value.trim()); showMsg('Reset link email par bhej diya gaya hai.'); }
+  catch (err) { showMsg(err.message.replace('Firebase: ', ''), false); }
 };
 </script>
 </body>

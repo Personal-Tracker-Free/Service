@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhatsApp - Personal Tracker Free</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="dashboard.html">Dashboard</a> › <a href="im.html">Instant messaging</a> › WhatsApp</div>
+  <div class="vhead">
+    <h3>WhatsApp</h3>
+    <a class="back-btn" href="im.html">← Back</a>
+  </div>
+  <input class="search" id="q" placeholder="Search messages...">
+  <div id="detailBody"><div class="empty">Loading...</div></div>
+</div>
+<script type="module">
+import { el, renderMsgList, initPage } from "./app.js";
+let all = {};
+const draw = () => {
+  const k = el('q').value.trim().toLowerCase();
+  const filtered = !k ? all : Object.fromEntries(Object.entries(all).filter(([,m]) =>
+    `${m.title||''} ${m.text||''}`.toLowerCase().includes(k)));
+  el('detailBody').innerHTML = renderMsgList(filtered, '#25d366', 'Koi WhatsApp notification nahi mila.');
+};
+el('q').oninput = draw;
+initPage((dev) => { all = (dev && dev.notifications && dev.notifications.com_whatsapp) || {}; draw(); });
+</script>
+</body>
+</html>

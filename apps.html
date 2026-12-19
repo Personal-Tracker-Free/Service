@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apps - Personal Tracker Free</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="dashboard.html">Dashboard</a> › Apps</div>
+  <div class="vhead">
+    <h3>Active Apps (Notifications)</h3>
+    <a class="back-btn" href="dashboard.html">← Back</a>
+  </div>
+  
+  <div id="detailBody"><div class="empty">Loading...</div></div>
+</div>
+<script type="module">
+import { el, esc, countOf, appLabel, colors, initPage } from "./app.js";
+initPage((dev) => {
+  const notifs = (dev && dev.notifications) || {};
+  const pkgs = Object.keys(notifs).sort((a, b) => countOf(notifs[b]) - countOf(notifs[a]));
+  el('detailBody').innerHTML = pkgs.length
+    ? `<div class="opt-list">${pkgs.map((p, i) => `
+      <a class="opt" style="background:${colors[i % colors.length]}" href="app.html?pkg=${encodeURIComponent(p)}">
+        <span class="ico">📦</span>
+        <div class="meta"><div class="cnt">${countOf(notifs[p])}</div><div class="lbl">${esc(appLabel(p, notifs[p]))}</div></div>
+      </a>`).join('')}</div>`
+    : `<div class="empty">Koi app data nahi mila.</div>`;
+});
+</script>
+</body>
+</html>

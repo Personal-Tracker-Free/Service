@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contacts - Personal Tracker Free</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="dashboard.html">Dashboard</a> › Contacts</div>
+  <div class="vhead">
+    <h3>Contacts / Call Alerts</h3>
+    <a class="back-btn" href="dashboard.html">← Back</a>
+  </div>
+  
+  <div id="detailBody"><div class="empty">Loading...</div></div>
+</div>
+<script type="module">
+import { el, renderMsgList, initPage } from "./app.js";
+initPage((dev) => {
+  const c = { ...((dev && dev.contacts) || {}), ...((dev && dev.notifications && dev.notifications.com_android_contacts) || {}) };
+  el('detailBody').innerHTML = renderMsgList(c, '#5d93c4', 'Koi contact data nahi mila.');
+});
+</script>
+</body>
+</html>

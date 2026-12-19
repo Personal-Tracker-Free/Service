@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calls - Personal Tracker Free</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb"><a href="dashboard.html">Dashboard</a> › Calls</div>
+  <div class="vhead">
+    <h3>Calls & Recordings</h3>
+    <a class="back-btn" href="dashboard.html">← Back</a>
+  </div>
+  
+  <div id="detailBody"><div class="empty">Loading...</div></div>
+</div>
+<script type="module">
+import { el, esc, fmtTime, renderMsgList, initPage } from "./app.js";
+initPage((dev) => {
+  const d = dev || {};
+  const songs = Object.values(d.songs || {}).sort((a, b) => (Number(b.uploaded_at) || 0) - (Number(a.uploaded_at) || 0));
+  const recHtml = songs.length ? songs.map(s => `
+    <div class="msg-item" style="border-left-color:#26b8c4">
+      <div class="mtitle">🎧 ${esc(s.contact_name || s.phone || s.name || 'Recording')}</div>
+      ${s.phone && s.contact_name ? `<div class="mtext">${esc(s.phone)}</div>` : ''}
+      <div class="mtime"><span>Msg ID: ${esc(s.message_id || '-')}</span><span>${fmtTime(s.uploaded_at)}</span></div>
+      ${s.post_link ? `<a class="btn-link" href="${esc(s.post_link)}" target="_blank">Open / Download Audio</a>` : ''}
+    </div>`).join('') : `<div class="empty">Koi call recording nahi mili.</div>`;
+
+  const missed = d.notifications && d.notifications.com_android_contacts
+    ? `<h2 class="sec">Missed / Contact Alerts</h2>${renderMsgList(d.notifications.com_android_contacts, '#f15a5a')}` : '';
+  el('detailBody').innerHTML = recHtml + missed;
+});
+</script>
+</body>
+</html>
