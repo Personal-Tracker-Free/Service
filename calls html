@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Call History - Last 10</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f1f5f9; color: #0f172a; padding-bottom: 30px; }
+
+    .header {
+      background: #0f172a;
+      color: #fff;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .back-btn {
+      background: #1e293b;
+      color: #fff;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .refresh-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .container { max-width: 600px; margin: 14px auto; padding: 0 12px; }
+    .sub-info {
+      font-size: 13px;
+      color: #475569;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .call-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .call-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .call-left { flex: 1; min-width: 0; }
+    .caller-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: #0f172a;
+      margin-bottom: 3px;
+      word-break: break-word;
+    }
+    .caller-number {
+      font-size: 14px;
+      color: #334155;
+      margin-bottom: 6px;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .call-meta { font-size: 12px; color: #64748b; }
+
+    .call-right { text-align: right; flex-shrink: 0; }
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .badge-outgoing { background: #dbeafe; color: #1d4ed8; }
+    .badge-incoming { background: #dcfce7; color: #15803d; }
+    .badge-missed { background: #fee2e2; color: #b91c1c; }
+    .badge-other { background: #e2e8f0; color: #334155; }
+
+    .duration {
+      margin-top: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .call-actions {
+      border-top: 1px solid #e2e8f0;
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .match-note {
+      font-size: 11px;
+      color: #64748b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dl-btn {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .dl-btn.disabled {
+      background: #cbd5e1;
+      color: #475569;
+      pointer-events: none;
+    }
+
+    .status-box {
+      background: #fff;
+      padding: 24px 16px;
+      border-radius: 12px;
+      text-align: center;
+      color: #475569;
+      font-size: 14px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-left">
+      <button class="back-btn" onclick="history.back()">← Back</button>
+      <h1>Call History</h1>
+    </div>
+    <button class="refresh-btn" id="refreshBtn">Refresh</button>
+  </div>
+
+  <div class="container">
+    <div class="sub-info">
+      <span id="userLabel">Checking login...</span>
+      <span>Last 10 calls</span>
+    </div>
+    <div id="callsList">
+      <div class="status-box">Loading call history...</div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    // APNA FIREBASE CONFIG YAHAN DALEIN
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      databaseURL: "https://new-project-c1917-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    const callsListEl = document.getElementById("callsList");
+    const userLabelEl = document.getElementById("userLabel");
+    const refreshBtn = document.getElementById("refreshBtn");
+
+    let currentUid = null;
+    let callsData = [];
+    let songsData = [];
+    let callsRef = null;
+    let songsRef = null;
+
+    function formatDuration(sec) {
+      const total = Number(sec) || 0;
+      if (total < 60) return total + " sec";
+      const hrs = Math.floor(total / 3600);
+      const mins = Math.floor((total % 3600) / 60);
+      const remSec = total % 60;
+      if (hrs > 0) return `${hrs}h ${mins}m ${remSec}s`;
+      return `${mins}m ${remSec}s`;
+    }
+
+    function formatTime(ts) {
+      if (!ts) return "Unknown time";
+      const d = new Date(Number(ts));
+      if (isNaN(d.getTime())) return "Invalid time";
+      return d.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      });
+    }
+
+    function getBadgeClass(type) {
+      const t = String(type || "").toUpperCase();
+      if (t.includes("OUT")) return "badge-outgoing";
+      if (t.includes("IN")) return "badge-incoming";
+      if (t.includes("MISS") || t.includes("REJ")) return "badge-missed";
+      return "badge-other";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function digitsOnly(num) {
+      return String(num || "").replace(/\D/g, "").slice(-10);
+    }
+
+    // CALL_20261219_063937.mp3 se timestamp nikalne ke liye
+    function parseSongTimestamp(song) {
+      const name = String(song.name || "");
+      const m = name.match(/(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/);
+      if (m) {
+        const dt = new Date(
+          Number(m[1]),
+          Number(m[2]) - 1,
+          Number(m[3]),
+          Number(m[4]),
+          Number(m[5]),
+          Number(m[6])
+        );
+        if (!isNaN(dt.getTime())) return dt.getTime();
+      }
+      return Number(song.uploaded_at) || 0;
+    }
+
+    function findMatchingSong(call) {
+      // 1) Agar call record mein hi direct post_link save ho
+      if (call.post_link) {
+        return { post_link: call.post_link, label: "Direct link" };
+      }
+      if (!songsData.length) return null;
+
+      // 2) Agar song mein number field ho ya file name mein last 10 digits hon
+      const callDigits = digitsOnly(call.number);
+      if (callDigits.length === 10) {
+        const byNumber = songsData.find(s =>
+          s.post_link &&
+          (digitsOnly(s.number) === callDigits || String(s.name || "").includes(callDigits))
+        );
+        if (byNumber) {
+          return { post_link: byNumber.post_link, label: byNumber.name || "Matched by number" };
+        }
+      }
+
+      // 3) Fallback: Timestamp ke sabse kareeb wala song (10 minute ke andar)
+      const callTs = Number(call.timestamp) || 0;
+      if (!callTs) return null;
+
+      const MAX_DIFF_MS = 10 * 60 * 1000; // 10 minutes
+      let best = null;
+      let bestDiff = Infinity;
+
+      for (const s of songsData) {
+        if (!s.post_link) continue;
+        const sTs = parseSongTimestamp(s);
+        if (!sTs) continue;
+        const diff = Math.abs(sTs - callTs);
+        if (diff <= MAX_DIFF_MS && diff < bestDiff) {
+          bestDiff = diff;
+          best = s;
+        }
+      }
+
+      if (best) {
+        return { post_link: best.post_link, label: best.name || "Matched by time" };
+      }
+      return null;
+    }
+
+    function renderCalls() {
+      if (!callsData.length) {
+        callsListEl.innerHTML = `<div class="status-box">Koi call history nahi mili.</div>`;
+        return;
+      }
+
+      const sorted = [...callsData].sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
+      callsListEl.innerHTML = sorted.map(call => {
+        const hasName = call.name && String(call.name).trim() !== "" && String(call.name).toLowerCase() !== "unknown";
+        const displayName = hasName ? escapeHtml(call.name) : "Unknown Caller";
+        const displayNumber = escapeHtml(call.number || "No number");
+        const callType = escapeHtml(call.type || "UNKNOWN");
+        const badgeClass = getBadgeClass(call.type);
+        const durationText = formatDuration(call.duration);
+        const timeText = formatTime(call.timestamp);
+
+        const match = findMatchingSong(call);
+        const actionHtml = match
+          ? `<span class="match-note">🎵 ${escapeHtml(match.label)}</span>
+             <a class="dl-btn" href="${escapeHtml(match.post_link)}" target="_blank" rel="noopener noreferrer">⬇ Download</a>`
+          : `<span class="match-note">Recording match nahi hui</span>
+             <span class="dl-btn disabled">No Audio</span>`;
+
+        return `
+          <div class="call-card">
+            <div class="call-top">
+              <div class="call-left">
+                <div class="caller-name">${displayName}</div>
+                <a class="caller-number" href="tel:${displayNumber}">${displayNumber}</a>
+                <div class="call-meta"><span>${timeText}</span></div>
+              </div>
+              <div class="call-right">
+                <span class="badge ${badgeClass}">${callType}</span>
+                <div class="duration">${durationText}</div>
+              </div>
+            </div>
+            <div class="call-actions">
+              ${actionHtml}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function loadData(uid) {
+      callsListEl.innerHTML = `<div class="status-box">Loading last 10 calls...</div>`;
+      if (callsRef) callsRef.off();
+      if (songsRef) songsRef.off();
+
+      callsRef = db.ref(`device/${uid}/calls`).orderByKey().limitToLast(10);
+      songsRef = db.ref(`device/${uid}/songs`).orderByKey().limitToLast(30);
+
+      callsRef.on("value", (snapshot) => {
+        const list = [];
+        snapshot.forEach((child) => list.push(child.val() || {}));
+        callsData = list;
+        renderCalls();
+      }, (error) => {
+        callsListEl.innerHTML = `<div class="status-box">Error: ${escapeHtml(error.message)}</div>`;
+      });
+
+      songsRef.on("value", (snapshot) => {
+        const list = [];
+        snapshot.forEach((child) => list.push(child.val() || {}));
+        songsData = list;
+        renderCalls();
+      });
+    }
+
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        currentUid = user.uid;
+        userLabelEl.textContent = user.email || "Logged in";
+        loadData(currentUid);
+      } else {
+        userLabelEl.textContent = "Not logged in";
+        callsListEl.innerHTML = `
+          <div class="status-box">
+            Data dekhne ke liye login karna zaroori hai.<br><br>
+            <button class="refresh-btn" onclick="window.location.href='index.html'">Login Page par jayein</button>
+          </div>
+        `;
+      }
+    });
+
+    refreshBtn.addEventListener("click", () => {
+      if (currentUid) loadData(currentUid);
+    });
+  </script>
+</body>
+</html>
