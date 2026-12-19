@@ -47,5 +47,4 @@ h2.sec { font-weight: 300; font-size: 20px; color: #777; margin: 22px 0 10px; }
 .msg-item .mtime { font-size: 11px; color: #999; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .btn-link { display: inline-block; background: #3a96c7; color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 4px; font-size: 12px; margin-top: 8px; margin-right: 6px; }
 .empty { text-align: center; color: #999; padding: 26px 12px; font-size: 13px; background: #fff; border: 1px solid #eee; }
-.note-limit { font-size: 11px; color: #888; text-align: center; margin: 6px 0 12px; }
 footer { background: #263642; color: #c4cfd6; text-align: center; padding: 18px 12px; margin-top: 24px; font-size: 12px; line-height: 1.8; }

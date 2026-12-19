@@ -101,7 +101,6 @@ function render(dev) {
   el('address').textContent = dev.address || 'Location not available';
   el('locTime').textContent = fmtTime(dev.time);
 
-  // Sirf unseen (naye) items ka count — ek baar page khulne par 0 ho jayega
   el('cnt_sms').textContent = unseenCount(smsAll, 'sms');
   el('cnt_mms').textContent = unseenCount(dev.mms, 'mms');
   el('cnt_calls').textContent = unseenCount(dev.calls, 'calls') || unseenCount(dev.songs, 'calls');

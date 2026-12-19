@@ -22,7 +22,7 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;'
 export const countOf = (obj) => obj ? Object.keys(obj).length : 0;
 export const itemTs = (m) => Number(m?.timestamp ?? m?.time ?? m?.uploaded_at ?? 0) || 0;
 
-// Seen tracking (ek baar seen hone par count 0, naya data aane par sirf naya count)
+// Seen tracking: ek baar open karne par count 0, naya data aane par sirf naye items ka count
 const seenKey = (k) => `ptf_seen_${window.uid || 'anon'}_${k}`;
 export const getSeenTs = (k) => Number(localStorage.getItem(seenKey(k)) || 0);
 export const markSeen = (k, items) => {
