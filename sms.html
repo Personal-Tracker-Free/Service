@@ -10,14 +10,14 @@
 <div class="wrap">
   <div class="crumb"><a href="dashboard.html">Dashboard</a> › SMS</div>
   <div class="vhead">
-    <h3>SMS / Messages</h3>
+    <h3>SMS / Messages (Latest 10)</h3>
     <a class="back-btn" href="dashboard.html">← Back</a>
   </div>
   <input class="search" id="q" placeholder="Search number or message...">
   <div id="detailBody"><div class="empty">Loading...</div></div>
 </div>
 <script type="module">
-import { el, renderMsgList, initPage } from "./app.js";
+import { el, renderMsgList, markSeen, initPage } from "./app.js";
 let all = {};
 const draw = () => {
   const k = el('q').value.trim().toLowerCase();
@@ -30,6 +30,7 @@ initPage((dev) => {
   const n = (dev && dev.notifications && dev.notifications.com_google_android_apps_messaging) || {};
   const s = (dev && dev.sms) || {};
   all = { ...s, ...n };
+  markSeen('sms', all);
   draw();
 });
 </script>

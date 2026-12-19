@@ -17,11 +17,11 @@
   <div id="detailBody"><div class="empty">Loading...</div></div>
 </div>
 <script type="module">
-import { el, countOf, totalNotifs, initPage } from "./app.js";
+import { el, unseenCount, unseenNotifs, initPage } from "./app.js";
 initPage((dev) => {
   const notifs = (dev && dev.notifications) || {};
-  const waCnt = countOf(notifs.com_whatsapp);
-  const otherCnt = totalNotifs(notifs, p => p !== 'com_whatsapp');
+  const waCnt = unseenCount(notifs.com_whatsapp, 'app_com_whatsapp');
+  const otherCnt = unseenNotifs(notifs, p => p !== 'com_whatsapp');
   el('detailBody').innerHTML = `<div class="opt-list">
     <a class="opt" style="background:#d9534f" href="whatsapp.html"><span class="ico">💬</span><div class="meta"><div class="cnt">${waCnt}</div><div class="lbl">WHATSAPP</div></div></a>
     <a class="opt" style="background:#5692c4" href="other.html"><span class="ico">📱</span><div class="meta"><div class="cnt">${otherCnt}</div><div class="lbl">OTHER</div></div></a>

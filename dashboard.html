@@ -43,7 +43,7 @@
   <div class="opt-list" id="otherList"></div>
 </div>
 <script type="module">
-import { el, countOf, totalNotifs, fmtTime, initPage, refreshDevice } from "./app.js";
+import { el, unseenCount, unseenNotifs, fmtTime, initPage, refreshDevice } from "./app.js";
 
 const dashOpts = [
   ['sms','✉️','SMS','#3c98d4','sms.html'],
@@ -89,6 +89,9 @@ function render(dev) {
   const st = (dev.status || 'unknown').toString().trim().toLowerCase();
   const seen = dev.last_seen ?? dev.Last_seen;
   const notifs = dev.notifications || {};
+  const smsAll = { ...(dev.sms || {}), ...(notifs.com_google_android_apps_messaging || {}) };
+  const contactsAll = { ...(dev.contacts || {}), ...(notifs.com_android_contacts || {}) };
+  const locArr = dev.locations ? Object.values(dev.locations) : (dev.time ? [{ time: dev.time }] : []);
 
   el('devName').textContent = dev.device_name || 'No Device';
   el('lastSeen').textContent = fmtTime(seen);
@@ -98,16 +101,17 @@ function render(dev) {
   el('address').textContent = dev.address || 'Location not available';
   el('locTime').textContent = fmtTime(dev.time);
 
-  el('cnt_sms').textContent = countOf(dev.sms) + countOf(notifs.com_google_android_apps_messaging);
-  el('cnt_mms').textContent = countOf(dev.mms);
-  el('cnt_calls').textContent = countOf(dev.songs) + countOf(notifs.com_android_contacts);
-  el('cnt_locations').textContent = countOf(dev.locations) || (dev.address ? 1 : 0);
-  el('cnt_pictures').textContent = countOf(dev.pictures);
-  el('cnt_apps').textContent = countOf(notifs);
-  el('cnt_calendar').textContent = countOf(dev.calendar);
-  el('cnt_contacts').textContent = countOf(dev.contacts) + countOf(notifs.com_android_contacts);
-  el('cnt_siteweb').textContent = countOf(dev.siteweb || dev.history);
-  el('cnt_im').textContent = totalNotifs(notifs);
+  // Sirf unseen (naye) items ka count — ek baar page khulne par 0 ho jayega
+  el('cnt_sms').textContent = unseenCount(smsAll, 'sms');
+  el('cnt_mms').textContent = unseenCount(dev.mms, 'mms');
+  el('cnt_calls').textContent = unseenCount(dev.calls, 'calls') || unseenCount(dev.songs, 'calls');
+  el('cnt_locations').textContent = unseenCount(locArr, 'locations');
+  el('cnt_pictures').textContent = unseenCount(dev.pictures, 'pictures');
+  el('cnt_apps').textContent = unseenNotifs(notifs);
+  el('cnt_calendar').textContent = unseenCount(dev.calendar, 'calendar');
+  el('cnt_contacts').textContent = unseenCount(contactsAll, 'contacts');
+  el('cnt_siteweb').textContent = unseenCount(dev.siteweb || dev.history, 'siteweb');
+  el('cnt_im').textContent = unseenNotifs(notifs);
 
   window.infoText = [
     `UID: ${window.uid}`,

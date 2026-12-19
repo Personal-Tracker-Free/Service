@@ -17,16 +17,16 @@
   <div id="detailBody"><div class="empty">Loading...</div></div>
 </div>
 <script type="module">
-import { el, esc, countOf, appLabel, colors, initPage } from "./app.js";
+import { el, esc, unseenCount, appLabel, colors, initPage } from "./app.js";
 initPage((dev) => {
   const notifs = (dev && dev.notifications) || {};
   const pkgs = Object.keys(notifs).filter(p => p !== 'com_whatsapp')
-    .sort((a, b) => countOf(notifs[b]) - countOf(notifs[a]));
+    .sort((a, b) => unseenCount(notifs[b], `app_${b}`) - unseenCount(notifs[a], `app_${a}`));
   el('detailBody').innerHTML = pkgs.length
-    ? `<div class="opt-list">${pkgs.map((p, i) => `
+    ? `<div class="opt-list">${pkgs.slice(0, 10).map((p, i) => `
       <a class="opt" style="background:${colors[i % colors.length]}" href="app.html?pkg=${encodeURIComponent(p)}">
         <span class="ico">🔔</span>
-        <div class="meta"><div class="cnt">${countOf(notifs[p])}</div><div class="lbl">${esc(appLabel(p, notifs[p]))}</div></div>
+        <div class="meta"><div class="cnt">${unseenCount(notifs[p], `app_${p}`)}</div><div class="lbl">${esc(appLabel(p, notifs[p]))}</div></div>
       </a>`).join('')}</div>`
     : `<div class="empty">Koi aur app notification nahi mila.</div>`;
 });

@@ -17,9 +17,10 @@
   <div id="detailBody"><div class="empty">Loading...</div></div>
 </div>
 <script type="module">
-import { el, esc, fmtTime, initPage } from "./app.js";
+import { el, esc, fmtTime, markSeen, initPage } from "./app.js";
 initPage((dev) => {
   const d = dev || {};
+  markSeen('locations', d.locations ? d.locations : (d.time ? [{ time: d.time }] : []));
   const hasLat = d.lat != null && d.lng != null;
   const mapUrl = hasLat ? `https://maps.google.com/?q=${d.lat},${d.lng}` : '';
   el('detailBody').innerHTML = `<div class="msg-item" style="border-left-color:#8e44ad">

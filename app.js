@@ -12,6 +12,7 @@ export const firebaseConfig = {
   appId: "1:260265771734:android:fa37bc620109bd3436bf77"
 };
 
+export const MAX_ITEMS = 10;
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
@@ -19,8 +20,31 @@ export const db = getDatabase(app);
 export const el = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 export const countOf = (obj) => obj ? Object.keys(obj).length : 0;
-export const totalNotifs = (notifs, filter = () => true) =>
-  !notifs ? 0 : Object.entries(notifs).reduce((s, [p, v]) => filter(p) ? s + countOf(v) : s, 0);
+export const itemTs = (m) => Number(m?.timestamp ?? m?.time ?? m?.uploaded_at ?? 0) || 0;
+
+// Seen tracking (ek baar seen hone par count 0, naya data aane par sirf naya count)
+const seenKey = (k) => `ptf_seen_${window.uid || 'anon'}_${k}`;
+export const getSeenTs = (k) => Number(localStorage.getItem(seenKey(k)) || 0);
+export const markSeen = (k, items) => {
+  const arr = Array.isArray(items) ? items : Object.values(items || {});
+  const maxTs = arr.reduce((mx, m) => Math.max(mx, itemTs(m)), 0);
+  const now = Math.max(getSeenTs(k), maxTs || Date.now());
+  localStorage.setItem(seenKey(k), String(now));
+};
+export const unseenCount = (items, k) => {
+  const since = getSeenTs(k);
+  const arr = Array.isArray(items) ? items : Object.values(items || {});
+  if (!arr.length) return 0;
+  return arr.filter(m => itemTs(m) > since).length;
+};
+export const unseenNotifs = (notifs, filter = () => true) => {
+  if (!notifs) return 0;
+  return Object.entries(notifs).reduce((sum, [pkg, items]) => {
+    if (!filter(pkg)) return sum;
+    return sum + unseenCount(items, `app_${pkg}`);
+  }, 0);
+};
+
 export const appLabel = (pkg, items) => {
   const first = items && Object.values(items)[0];
   return (first && first.app) ? first.app : pkg.replace(/_/g, '.');
@@ -35,14 +59,16 @@ export const fmtTime = (ms) => {
   return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 };
 
-export function renderMsgList(items, border = '#3a96c7', emptyText = 'Koi data nahi mila.') {
-  const arr = Object.values(items || {}).sort((a, b) => (Number(b.time) || 0) - (Number(a.time) || 0));
+export function renderMsgList(items, border = '#3a96c7', emptyText = 'Koi data nahi mila.', limit = MAX_ITEMS) {
+  const arr = Object.values(items || {})
+    .sort((a, b) => itemTs(b) - itemTs(a))
+    .slice(0, limit);
   if (!arr.length) return `<div class="empty">${emptyText}</div>`;
   return arr.map(m => `
     <div class="msg-item" style="border-left-color:${border}">
       <div class="mtitle">${esc(m.title || m.name || m.number || m.app || 'Notification')}</div>
       ${m.text || m.body || m.message ? `<div class="mtext">${esc(m.text || m.body || m.message)}</div>` : ''}
-      <div class="mtime"><span>${esc(m.app || m.number || '')}</span><span>${fmtTime(m.time)}</span></div>
+      <div class="mtime"><span>${esc(m.app || m.number || '')}</span><span>${fmtTime(itemTs(m))}</span></div>
     </div>`).join('');
 }
 

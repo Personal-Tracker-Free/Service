@@ -10,28 +10,80 @@
 <div class="wrap">
   <div class="crumb"><a href="dashboard.html">Dashboard</a> › Calls</div>
   <div class="vhead">
-    <h3>Calls & Recordings</h3>
+    <h3>Calls & Recordings (Latest 10)</h3>
     <a class="back-btn" href="dashboard.html">← Back</a>
   </div>
-  
+  <input class="search" id="q" placeholder="Search name, number or type...">
   <div id="detailBody"><div class="empty">Loading...</div></div>
 </div>
 <script type="module">
-import { el, esc, fmtTime, renderMsgList, initPage } from "./app.js";
-initPage((dev) => {
-  const d = dev || {};
-  const songs = Object.values(d.songs || {}).sort((a, b) => (Number(b.uploaded_at) || 0) - (Number(a.uploaded_at) || 0));
-  const recHtml = songs.length ? songs.map(s => `
-    <div class="msg-item" style="border-left-color:#26b8c4">
-      <div class="mtitle">🎧 ${esc(s.contact_name || s.phone || s.name || 'Recording')}</div>
-      ${s.phone && s.contact_name ? `<div class="mtext">${esc(s.phone)}</div>` : ''}
-      <div class="mtime"><span>Msg ID: ${esc(s.message_id || '-')}</span><span>${fmtTime(s.uploaded_at)}</span></div>
-      ${s.post_link ? `<a class="btn-link" href="${esc(s.post_link)}" target="_blank">Open / Download Audio</a>` : ''}
-    </div>`).join('') : `<div class="empty">Koi call recording nahi mili.</div>`;
+import { el, esc, fmtTime, markSeen, initPage } from "./app.js";
 
-  const missed = d.notifications && d.notifications.com_android_contacts
-    ? `<h2 class="sec">Missed / Contact Alerts</h2>${renderMsgList(d.notifications.com_android_contacts, '#f15a5a')}` : '';
-  el('detailBody').innerHTML = recHtml + missed;
+let devData = null;
+
+function parseSongTime(song) {
+  const m = String(song.name || '').match(/(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+  return Number(song.uploaded_at) || 0;
+}
+
+const last10 = (num) => String(num || '').replace(/\D/g, '').slice(-10);
+
+function findMatchingSong(call, songs) {
+  const callNum = last10(call.number);
+  const callTs = Number(call.timestamp) || 0;
+  let best = null;
+  let bestDiff = 5 * 60 * 1000;
+  for (const s of songs) {
+    const sTime = parseSongTime(s);
+    const diff = Math.abs(sTime - callTs);
+    const sDigits = String(s.name || '').match(/CALL_(\d{10})_/);
+    if (sDigits && callNum && sDigits[1] === callNum && diff < 15 * 60 * 1000) return s;
+    if (diff < bestDiff) { bestDiff = diff; best = s; }
+  }
+  return best;
+}
+
+function fmtDur(sec) {
+  const n = Number(sec) || 0;
+  return n < 60 ? `${n}s` : `${Math.floor(n / 60)}m ${n % 60}s`;
+}
+
+function draw() {
+  const d = devData || {};
+  const k = el('q').value.trim().toLowerCase();
+  const songs = Object.values(d.songs || {});
+  const calls = Object.values(d.calls || {})
+    .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+    .filter(c => !k || `${c.name || ''} ${c.number || ''} ${c.type || ''}`.toLowerCase().includes(k))
+    .slice(0, 10);
+
+  if (calls.length) {
+    el('detailBody').innerHTML = calls.map(c => {
+      const song = findMatchingSong(c, songs);
+      const t = String(c.type || 'CALL').toUpperCase();
+      const border = t === 'MISSED' ? '#d9534f' : t === 'INCOMING' ? '#2ecc71' : '#26b8c4';
+      const title = c.name ? `${c.name}` : (c.number || 'Unknown');
+      return `
+        <div class="msg-item" style="border-left-color:${border}">
+          <div class="mtitle">📞 ${esc(title)}</div>
+          <div class="mtext">${esc(c.number || '-')} &nbsp;•&nbsp; <b>${esc(t)}</b> &nbsp;•&nbsp; ${fmtDur(c.duration)}</div>
+          <div class="mtime"><span>${fmtTime(c.timestamp)}</span></div>
+          ${song && song.post_link
+            ? `<a class="btn-link" href="${esc(song.post_link)}" target="_blank">🎧 Open / Download Audio</a>`
+            : `<div style="font-size:11px;color:#aaa;margin-top:6px;">Recording match nahi hui</div>`}
+        </div>`;
+    }).join('');
+  } else {
+    el('detailBody').innerHTML = `<div class="empty">Koi call log nahi mila.</div>`;
+  }
+}
+
+el('q').oninput = draw;
+initPage((dev) => {
+  devData = dev;
+  markSeen('calls', { ...((dev && dev.calls) || {}), ...((dev && dev.songs) || {}) });
+  draw();
 });
 </script>
 </body>

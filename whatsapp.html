@@ -10,14 +10,14 @@
 <div class="wrap">
   <div class="crumb"><a href="dashboard.html">Dashboard</a> › <a href="im.html">Instant messaging</a> › WhatsApp</div>
   <div class="vhead">
-    <h3>WhatsApp</h3>
+    <h3>WhatsApp (Latest 10)</h3>
     <a class="back-btn" href="im.html">← Back</a>
   </div>
   <input class="search" id="q" placeholder="Search messages...">
   <div id="detailBody"><div class="empty">Loading...</div></div>
 </div>
 <script type="module">
-import { el, renderMsgList, initPage } from "./app.js";
+import { el, renderMsgList, markSeen, initPage } from "./app.js";
 let all = {};
 const draw = () => {
   const k = el('q').value.trim().toLowerCase();
@@ -26,7 +26,11 @@ const draw = () => {
   el('detailBody').innerHTML = renderMsgList(filtered, '#25d366', 'Koi WhatsApp notification nahi mila.');
 };
 el('q').oninput = draw;
-initPage((dev) => { all = (dev && dev.notifications && dev.notifications.com_whatsapp) || {}; draw(); });
+initPage((dev) => {
+  all = (dev && dev.notifications && dev.notifications.com_whatsapp) || {};
+  markSeen('app_com_whatsapp', all);
+  draw();
+});
 </script>
 </body>
 </html>

@@ -17,8 +17,9 @@
   <div id="detailBody"><div class="empty">Loading...</div></div>
 </div>
 <script type="module">
-import { el, initPage } from "./app.js";
-initPage(() => {
+import { el, markSeen, initPage } from "./app.js";
+initPage((dev) => {
+  markSeen('calendar', (dev && dev.calendar) || []);
   el('detailBody').innerHTML = '<div class="empty">Is section ke liye Firebase mein abhi koi data save nahi hai.</div>';
 });
 </script>
