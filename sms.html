@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMS - Personal Tracker Free</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, sans-serif; margin: 0; padding: 0; }
+  body { background: #f5f5f5; color: #333; }
+  .top { background: #263642; color: #fff; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 500; }
+  .brand .dot { width: 22px; height: 22px; border-radius: 50%; background: #3bb2e6; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+  .sub { background: #364754; color: #d0d7dc; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .sub a, .sub button { background: none; border: 0; color: #d0d7dc; font-size: 14px; cursor: pointer; text-decoration: none; }
+  .wrap { padding: 14px; max-width: 600px; margin: auto; }
+  .bar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .bar input { flex: 1; padding: 10px 12px; border: 1px solid #d5d5d5; border-radius: 4px; font-size: 14px; background: #fff; }
+  .bar button { padding: 0 14px; border: 1px solid #3c98d4; background: #3c98d4; color: #fff; border-radius: 4px; font-size: 16px; cursor: pointer; }
+  .meta { font-size: 12px; color: #777; margin-bottom: 10px; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .sms-card { background: #fff; border: 1px solid #e2e2e2; border-left: 4px solid #3c98d4; border-radius: 4px; padding: 12px 14px; }
+  .sms-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .num { font-size: 15px; font-weight: 600; color: #263642; word-break: break-all; }
+  .time { font-size: 12px; color: #888; white-space: nowrap; }
+  .body { font-size: 14px; color: #444; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+  .empty { background: #fff; border: 1px solid #e2e2e2; padding: 24px; text-align: center; color: #888; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">
+    <span class="dot">P</span>
+    <div>SMS <b>Logs</b></div>
+  </div>
+  <span style="font-size:13px;opacity:.9" id="count">0 SMS</span>
+</div>
+
+<div class="sub">
+  <a href="dashboard.html">← Back</a>
+  <div>
+    <button title="Refresh" onclick="loadSms()">↻ Refresh</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="bar">
+    <input type="text" id="search" placeholder="Number ya message search karein..." oninput="renderList()">
+    <button onclick="loadSms()">↻</button>
+  </div>
+  <div class="meta" id="status">Loading SMS...</div>
+  <div class="list" id="smsList"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, onValue, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyAHRoh-U86uZ_KmnhB6guDx6fjiRaFI4Bo",
+  authDomain: "new-project-c1917.firebaseapp.com",
+  databaseURL: "https://new-project-c1917-default-rtdb.firebaseio.com",
+  projectId: "new-project-c1917",
+  storageBucket: "new-project-c1917.firebasestorage.app",
+  messagingSenderId: "260265771734",
+  appId: "1:260265771734:android:fa37bc620109bd3436bf77"
+});
+
+const auth = getAuth(app);
+const db = getDatabase(app);
+const el = (id) => document.getElementById(id);
+
+let uid = null;
+let allSms = [];
+
+const fmtTime = (ms) => {
+  if (!ms) return '--';
+  const d = new Date(Number(ms));
+  if (isNaN(d)) return String(ms);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+function parseSms(data) {
+  if (!data || typeof data !== 'object') return [];
+  return Object.entries(data).map(([id, item]) => {
+    const o = item || {};
+    const rawTime = o.time ?? o.timestamp ?? o.date ?? 0;
+    return {
+      id,
+      number: o.number ?? o.address ?? o.phone ?? o.sender ?? 'Unknown',
+      text: o.body ?? o.text ?? o.message ?? o.msg ?? '',
+      rawTime: Number(rawTime) || 0,
+      timeLabel: fmtTime(rawTime)
+    };
+  }).sort((a, b) => b.rawTime - a.rawTime);
+}
+
+window.renderList = () => {
+  const q = el('search').value.trim().toLowerCase();
+  const filtered = allSms.filter((s) =>
+    s.number.toLowerCase().includes(q) || s.text.toLowerCase().includes(q)
+  );
+
+  el('count').textContent = `${filtered.length} SMS`;
+
+  if (!filtered.length) {
+    el('smsList').innerHTML = `<div class="empty">${allSms.length ? 'Search se koi SMS nahi mila.' : 'Abhi koi SMS data nahi hai.'}</div>`;
+    return;
+  }
+
+  el('smsList').innerHTML = filtered.map((s) => `
+    <div class="sms-card">
+      <div class="sms-head">
+        <div class="num">${esc(s.number)}</div>
+        <div class="time">${esc(s.timeLabel)}</div>
+      </div>
+      <div class="body">${esc(s.text)}</div>
+    </div>
+  `).join('');
+};
+
+function handleData(data) {
+  allSms = parseSms(data);
+  el('status').textContent = `Path: device/${uid}/sms`;
+  renderList();
+}
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) return location.href = 'index.html';
+  uid = user.uid;
+  onValue(ref(db, `device/${uid}/sms`), (snap) => handleData(snap.val()), (err) => {
+    el('status').textContent = 'Error: ' + err.message;
+  });
+});
+
+window.loadSms = async () => {
+  if (!uid) return;
+  try {
+    const snap = await get(ref(db, `device/${uid}/sms`));
+    handleData(snap.val());
+  } catch (e) {
+    el('status').textContent = 'Error: ' + e.message;
+  }
+};
+</script>
+</body>
+</html>
