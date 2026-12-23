@@ -6,6 +6,9 @@
 <title>Calls - Personal Tracker Free</title>
 <link rel="stylesheet" href="style.css">
 <style>
+  .wrap {
+    padding-bottom: 72px;
+  }
   .setup-banner {
     background: #fff3cd;
     color: #664d03;
@@ -22,6 +25,26 @@
     border-radius: 4px;
     font-size: 11px;
     word-break: break-all;
+  }
+  .section-head {
+    margin: 22px 0 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #2c6d9e;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .section-count {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    background: #e2e8f0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: none;
   }
   .audio-actions {
     display: flex;
@@ -90,8 +113,15 @@
     <a class="back-btn" href="dashboard.html">← Back</a>
   </div>
   <div id="setupBanner"></div>
-  <input class="search" id="q" placeholder="Search name, number or type...">
+  <input class="search" id="q" placeholder="Search name, number, type or file...">
+
   <div id="detailBody"><div class="empty">Loading...</div></div>
+
+  <div class="section-head">
+    <span>Uploaded Recordings (Latest 10)</span>
+    <span class="section-count" id="songsCount">0</span>
+  </div>
+  <div id="songsBody"><div class="empty">Loading...</div></div>
 </div>
 
 <script type="module">
@@ -118,7 +148,8 @@ function escAttr(str) {
 }
 
 function safeHttpUrl(raw) {
-  const s = String(raw || "").trim();
+  let s = String(raw || "").trim();
+  if (/^t\.me\//i.test(s)) s = `https://${s}`;
   if (/^https?:\/\//i.test(s)) return s;
   return "";
 }
@@ -162,24 +193,27 @@ function parseSongTime(song) {
   return Number(song.uploaded_at) || 0;
 }
 
+function getSongSortTime(song) {
+  return Number(song.uploaded_at) || parseSongTime(song) || 0;
+}
+
 const last10 = (num) => String(num || "").replace(/\D/g, "").slice(-10);
 
 function getTimeDistance(songTs, callTs, durationSec) {
   if (!songTs || !callTs) return Infinity;
   const durMs = Math.max(0, (Number(durationSec) || 0) * 1000);
-  // Recording file ka naam call start ya call end kisi ke paas bhi ho sakta hai
   const distStart = Math.abs(songTs - callTs);
   const distEnd = Math.abs(songTs - (callTs + durMs));
   return Math.min(distStart, distEnd);
 }
 
 function findMatchingSong(call, songs) {
-  // 1) Agar call object mein hi direct file_id ya post_link save ho
   if (call.file_id || call.post_link) {
     return {
       file_id: call.file_id || "",
       post_link: call.post_link || "",
-      name: call.audio_name || call.file_name || ""
+      name: call.audio_name || call.file_name || "",
+      message_id: call.message_id || ""
     };
   }
 
@@ -189,14 +223,13 @@ function findMatchingSong(call, songs) {
   const callNum = last10(call.number);
   const callTs = Number(call.timestamp) || 0;
 
-  // 2) Same 10-digit number match (song.number ya filename ke andar)
   if (callNum.length === 10) {
     let bestNum = null;
     let bestNumDiff = 20 * 60 * 1000;
     for (const s of usableSongs) {
       const sNumField = last10(s.number);
       const nameStr = String(s.name || "").replace(/\D/g, "");
-      const hasNumMatch = sNumField === callNum || nameStr.includes(callNum);
+      const hasNumMatch = (sNumField.length === 10 && sNumField === callNum) || nameStr.includes(callNum);
       if (!hasNumMatch) continue;
       const diff = getTimeDistance(parseSongTime(s), callTs, call.duration);
       if (diff < bestNumDiff) {
@@ -207,7 +240,6 @@ function findMatchingSong(call, songs) {
     if (bestNum) return bestNum;
   }
 
-  // 3) Timestamp fallback (CALL_YYYYMMDD_HHMMSS.mp3 ke liye)
   if (!callTs) return null;
   let best = null;
   let bestDiff = 10 * 60 * 1000;
@@ -230,6 +262,44 @@ function fmtDur(sec) {
   return hrs > 0 ? `${hrs}h ${mins}m ${rem}s` : `${mins}m ${rem}s`;
 }
 
+function buildAudioControls(song, fallbackTs, workerReady, showLabel = true) {
+  const fileName = cleanFileName(song.name, fallbackTs);
+  const tgUrl = safeHttpUrl(song.post_link);
+  const buttons = [];
+
+  if (song.file_id && workerReady) {
+    const dlUrl = buildWorkerUrl(song.file_id, fileName, false);
+    const playUrl = buildWorkerUrl(song.file_id, fileName, true);
+    buttons.push(
+      `<a class="btn-link btn-dl" href="${escAttr(dlUrl)}" download="${escAttr(fileName)}">⬇ Download MP3</a>`
+    );
+    buttons.push(
+      `<button type="button" class="btn-play" data-src="${escAttr(playUrl)}">▶ Play</button>`
+    );
+  } else if (song.file_id && !workerReady) {
+    buttons.push(
+      `<button type="button" class="btn-warn">⚙ Direct Download Setup</button>`
+    );
+  }
+
+  if (tgUrl) {
+    buttons.push(
+      `<a class="btn-link btn-tg" href="${escAttr(tgUrl)}" target="_blank" rel="noopener noreferrer">↗ Telegram</a>`
+    );
+  }
+
+  const labelText = song.name
+    ? esc(song.name)
+    : (song.file_id ? "Telegram Audio (file_id saved)" : "Telegram Post");
+
+  const labelHtml = showLabel ? `<div class="song-label">🎵 ${labelText}</div>` : "";
+  const buttonsHtml = buttons.length
+    ? `<div class="audio-actions">${buttons.join("")}</div><div class="inline-player"></div>`
+    : `<div style="font-size:11px;color:#94a3b8;margin-top:6px;">file_id aur post_link dono missing hain</div>`;
+
+  return `${labelHtml}${buttonsHtml}`;
+}
+
 function renderBanner() {
   const banner = el("setupBanner");
   if (!banner) return;
@@ -247,10 +317,7 @@ function renderBanner() {
 }
 
 function bindActionHandlers() {
-  const container = el("detailBody");
-  if (!container) return;
-
-  container.querySelectorAll(".btn-play").forEach((btn) => {
+  document.querySelectorAll(".btn-play").forEach((btn) => {
     btn.addEventListener("click", () => {
       const card = btn.closest(".msg-item");
       const slot = card ? card.querySelector(".inline-player") : null;
@@ -264,8 +331,7 @@ function bindActionHandlers() {
         return;
       }
 
-      // Kisi aur card ka chal raha audio pause karein
-      container.querySelectorAll(".inline-player audio").forEach((a) => {
+      document.querySelectorAll(".inline-player audio").forEach((a) => {
         a.pause();
         const pCard = a.closest(".msg-item");
         const pBtn = pCard ? pCard.querySelector(".btn-play") : null;
@@ -285,7 +351,7 @@ function bindActionHandlers() {
     });
   });
 
-  container.querySelectorAll(".btn-warn").forEach((btn) => {
+  document.querySelectorAll(".btn-warn").forEach((btn) => {
     btn.addEventListener("click", () => {
       alert(
         "Direct MP3 download abhi active nahi hai.\n\n" +
@@ -300,7 +366,10 @@ function draw() {
   renderBanner();
   const d = devData || {};
   const k = el("q").value.trim().toLowerCase();
-  const songs = Object.values(d.songs || {});
+  const allSongs = Object.values(d.songs || {}).filter(Boolean);
+  const workerReady = isWorkerReady();
+
+  // 1) Calls & matched recordings
   const calls = Object.values(d.calls || {})
     .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
     .filter((c) => !k || `${c.name || ""} ${c.number || ""} ${c.type || ""}`.toLowerCase().includes(k))
@@ -308,67 +377,55 @@ function draw() {
 
   if (!calls.length) {
     el("detailBody").innerHTML = `<div class="empty">Koi call log nahi mila.</div>`;
-    return;
+  } else {
+    el("detailBody").innerHTML = calls.map((c) => {
+      const song = findMatchingSong(c, allSongs);
+      const t = String(c.type || "CALL").toUpperCase();
+      const border = t.includes("MISS") || t.includes("REJ")
+        ? "#d9534f"
+        : t.includes("IN")
+          ? "#2ecc71"
+          : "#26b8c4";
+      const title = c.name ? c.name : (c.number || "Unknown");
+
+      const actionHtml = song
+        ? buildAudioControls(song, c.timestamp, workerReady, true)
+        : `<div style="font-size:11px;color:#94a3b8;margin-top:6px;">Recording match nahi hui</div>`;
+
+      return `
+        <div class="msg-item" style="border-left-color:${border}">
+          <div class="mtitle">📞 ${esc(title)}</div>
+          <div class="mtext">${esc(c.number || "-")} &nbsp;•&nbsp; <b>${esc(t)}</b> &nbsp;•&nbsp; ${fmtDur(c.duration)}</div>
+          <div class="mtime"><span>${fmtTime(c.timestamp)}</span></div>
+          ${actionHtml}
+        </div>`;
+    }).join("");
   }
 
-  const workerReady = isWorkerReady();
+  // 2) All Uploaded Recordings (latest 10 from device/{uid}/songs)
+  const filteredSongs = [...allSongs]
+    .sort((a, b) => getSongSortTime(b) - getSongSortTime(a))
+    .filter((s) => !k || `${s.name || ""} ${s.number || ""} ${s.message_id || ""}`.toLowerCase().includes(k))
+    .slice(0, 10);
 
-  el("detailBody").innerHTML = calls.map((c) => {
-    const song = findMatchingSong(c, songs);
-    const t = String(c.type || "CALL").toUpperCase();
-    const border = t.includes("MISS") || t.includes("REJ")
-      ? "#d9534f"
-      : t.includes("IN")
-        ? "#2ecc71"
-        : "#26b8c4";
-    const title = c.name ? c.name : (c.number || "Unknown");
+  const countEl = el("songsCount");
+  if (countEl) countEl.textContent = `${filteredSongs.length} / ${allSongs.length}`;
 
-    let actionHtml = `<div style="font-size:11px;color:#94a3b8;margin-top:6px;">Recording match nahi hui</div>`;
-    if (song) {
-      const fileName = cleanFileName(song.name, c.timestamp);
-      const tgUrl = safeHttpUrl(song.post_link);
-      const buttons = [];
-
-      if (song.file_id && workerReady) {
-        const dlUrl = buildWorkerUrl(song.file_id, fileName, false);
-        const playUrl = buildWorkerUrl(song.file_id, fileName, true);
-        buttons.push(
-          `<a class="btn-link btn-dl" href="${escAttr(dlUrl)}" download="${escAttr(fileName)}">⬇ Download MP3</a>`
-        );
-        buttons.push(
-          `<button type="button" class="btn-play" data-src="${escAttr(playUrl)}">▶ Play</button>`
-        );
-      } else if (song.file_id && !workerReady) {
-        buttons.push(
-          `<button type="button" class="btn-warn">⚙ Direct Download Setup</button>`
-        );
-      }
-
-      if (tgUrl) {
-        buttons.push(
-          `<a class="btn-link btn-tg" href="${escAttr(tgUrl)}" target="_blank" rel="noopener noreferrer">↗ Telegram</a>`
-        );
-      }
-
-      const labelText = song.name
-        ? esc(song.name)
-        : (song.file_id ? "Telegram Audio (file_id matched)" : "Telegram Post");
-
-      actionHtml = `
-        <div class="song-label">🎵 ${labelText}</div>
-        <div class="audio-actions">${buttons.join("")}</div>
-        <div class="inline-player"></div>
-      `;
-    }
-
-    return `
-      <div class="msg-item" style="border-left-color:${border}">
-        <div class="mtitle">📞 ${esc(title)}</div>
-        <div class="mtext">${esc(c.number || "-")} &nbsp;•&nbsp; <b>${esc(t)}</b> &nbsp;•&nbsp; ${fmtDur(c.duration)}</div>
-        <div class="mtime"><span>${fmtTime(c.timestamp)}</span></div>
-        ${actionHtml}
-      </div>`;
-  }).join("");
+  if (!filteredSongs.length) {
+    el("songsBody").innerHTML = `<div class="empty">Firebase songs mein koi recording nahi mili.</div>`;
+  } else {
+    el("songsBody").innerHTML = filteredSongs.map((s) => {
+      const songName = s.name || "Untitled Recording";
+      const msgMeta = s.message_id ? ` • Msg #${esc(s.message_id)}` : "";
+      const timeVal = getSongSortTime(s);
+      return `
+        <div class="msg-item" style="border-left-color:#2563eb">
+          <div class="mtitle">🎵 ${esc(songName)}</div>
+          <div class="mtime"><span>${fmtTime(timeVal)}${msgMeta}</span></div>
+          ${buildAudioControls(s, timeVal, workerReady, false)}
+        </div>`;
+    }).join("");
+  }
 
   bindActionHandlers();
 }

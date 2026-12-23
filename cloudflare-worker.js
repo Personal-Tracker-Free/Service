@@ -5,7 +5,7 @@
  * 1. Paste this entire code and click Deploy.
  * 2. Go to Settings -> Variables and Secrets -> Add Secret:
  *    - Name: BOT_TOKEN
- *    - Value: Your Telegram Bot Token (bot must be Admin in the private channel)
+ *    - Value: Wahi Telegram Bot Token jisne files upload ki hain (bot private channel mein Admin ho)
  * 3. (Optional) Add Secret ACCESS_KEY to lock this endpoint from unauthorized users.
  *    If you set ACCESS_KEY here, put the same value in WORKER_KEY inside calls.html.
  *
@@ -45,7 +45,6 @@ function sanitizeFilename(rawName) {
 
 export default {
   async fetch(request, env) {
-    // CORS preflight
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
@@ -56,7 +55,6 @@ export default {
 
     const url = new URL(request.url);
 
-    // Quick health check
     if (url.searchParams.get("ping") === "1") {
       return textResponse(
         env.BOT_TOKEN
@@ -66,7 +64,6 @@ export default {
       );
     }
 
-    // Optional access key protection
     if (env.ACCESS_KEY) {
       const providedKey = url.searchParams.get("key") || "";
       if (providedKey !== env.ACCESS_KEY) {
@@ -79,8 +76,7 @@ export default {
       return textResponse("Missing file_id parameter", 400);
     }
 
-    // Basic validation to reject malformed file_id strings
-    if (!/^[A-Za-z0-9_-]{10,256}$/.test(fileId)) {
+    if (!/^[A-Za-z0-9_=-]{10,256}$/.test(fileId)) {
       return textResponse("Invalid file_id format", 400);
     }
 
@@ -93,7 +89,6 @@ export default {
     const safeName = sanitizeFilename(url.searchParams.get("name"));
 
     try {
-      // Step 1: Fetch fresh temporary file_path from Telegram Bot API
       const metaRes = await fetch(
         `https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(fileId)}`,
         { cf: { cacheTtl: 0 } }
@@ -105,14 +100,13 @@ export default {
         const desc = (meta && meta.description) ? meta.description : "Unknown Telegram API error";
         if (desc.toLowerCase().includes("file is too big")) {
           return textResponse(
-            "Telegram Bot API limit: 20 MB se badi file direct download nahi ho sakti. Ise Telegram app se save karein.",
+            "Telegram Bot API limit: lagbhag 20 MB se badi file direct download nahi ho sakti. Ise Telegram app se save karein.",
             413
           );
         }
         return textResponse(`Telegram getFile failed: ${desc}`, 404);
       }
 
-      // Step 2: Fetch MP3 bytes (keep token hidden server-side)
       const tgFileUrl = `https://api.telegram.org/file/bot${botToken}/${meta.result.file_path}`;
       const upstreamHeaders = {};
       const rangeHeader = request.headers.get("Range");
