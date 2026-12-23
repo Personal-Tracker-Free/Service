@@ -5,84 +5,378 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Calls - Personal Tracker Free</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  .setup-banner {
+    background: #fff3cd;
+    color: #664d03;
+    border: 1px solid #ffecb5;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 10px 0 12px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .setup-banner code {
+    background: rgba(0, 0, 0, 0.08);
+    padding: 1px 4px;
+    border-radius: 4px;
+    font-size: 11px;
+    word-break: break-all;
+  }
+  .audio-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .btn-dl {
+    background: #16a34a !important;
+    color: #fff !important;
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .btn-play {
+    background: #2563eb !important;
+    color: #fff !important;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .btn-tg {
+    background: #334155 !important;
+    color: #fff !important;
+    text-decoration: none;
+    font-size: 12px;
+  }
+  .btn-warn {
+    background: #d97706 !important;
+    color: #fff !important;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .song-label {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 5px;
+    word-break: break-all;
+  }
+  .inline-player {
+    margin-top: 8px;
+    width: 100%;
+  }
+  .inline-player audio {
+    width: 100%;
+    height: 36px;
+  }
+</style>
 </head>
 <body>
 <div class="wrap">
   <div class="crumb"><a href="dashboard.html">Dashboard</a> › Calls</div>
   <div class="vhead">
-    <h3>Calls & Recordings (Latest 10)</h3>
+    <h3>Calls &amp; Recordings (Latest 10)</h3>
     <a class="back-btn" href="dashboard.html">← Back</a>
   </div>
+  <div id="setupBanner"></div>
   <input class="search" id="q" placeholder="Search name, number or type...">
   <div id="detailBody"><div class="empty">Loading...</div></div>
 </div>
+
 <script type="module">
 import { el, esc, fmtTime, markSeen, initPage } from "./app.js";
 
+// ============================================================
+// SETUP: Cloudflare Worker deploy karne ke baad apna real URL
+// neeche WORKER_URL mein daalein (end mein "/" mat lagana).
+// WARNING: BOT_TOKEN kabhi bhi is HTML file mein mat daalna!
+// ============================================================
+const WORKER_URL = "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev";
+// Optional: agar Worker Settings mein ACCESS_KEY secret lagaya ho to wahi value yahan daalein.
+const WORKER_KEY = "";
+
 let devData = null;
 
+function escAttr(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeHttpUrl(raw) {
+  const s = String(raw || "").trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  return "";
+}
+
+function isWorkerReady() {
+  const base = WORKER_URL.trim();
+  return (
+    /^https:\/\/[^/\s]+/i.test(base) &&
+    !base.includes("YOUR-WORKER") &&
+    !base.includes("YOUR-SUBDOMAIN")
+  );
+}
+
+function cleanFileName(name, fallbackTs) {
+  let clean = String(name || "").trim();
+  if (!clean) {
+    clean = fallbackTs ? `CALL_${fallbackTs}.mp3` : "recording.mp3";
+  }
+  clean = clean.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
+  if (!clean.toLowerCase().endsWith(".mp3")) clean += ".mp3";
+  return clean;
+}
+
+function buildWorkerUrl(fileId, fileName, playInline = false) {
+  const base = WORKER_URL.trim().replace(/\/+$/, "");
+  const params = new URLSearchParams({
+    file_id: String(fileId).trim(),
+    name: fileName
+  });
+  if (playInline) params.set("play", "1");
+  if (WORKER_KEY.trim()) params.set("key", WORKER_KEY.trim());
+  return `${base}/?${params.toString()}`;
+}
+
 function parseSongTime(song) {
-  const m = String(song.name || '').match(/(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/);
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+  const m = String(song.name || "").match(/(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/);
+  if (m) {
+    const dt = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    if (!isNaN(dt.getTime())) return dt.getTime();
+  }
   return Number(song.uploaded_at) || 0;
 }
 
-const last10 = (num) => String(num || '').replace(/\D/g, '').slice(-10);
+const last10 = (num) => String(num || "").replace(/\D/g, "").slice(-10);
+
+function getTimeDistance(songTs, callTs, durationSec) {
+  if (!songTs || !callTs) return Infinity;
+  const durMs = Math.max(0, (Number(durationSec) || 0) * 1000);
+  // Recording file ka naam call start ya call end kisi ke paas bhi ho sakta hai
+  const distStart = Math.abs(songTs - callTs);
+  const distEnd = Math.abs(songTs - (callTs + durMs));
+  return Math.min(distStart, distEnd);
+}
 
 function findMatchingSong(call, songs) {
+  // 1) Agar call object mein hi direct file_id ya post_link save ho
+  if (call.file_id || call.post_link) {
+    return {
+      file_id: call.file_id || "",
+      post_link: call.post_link || "",
+      name: call.audio_name || call.file_name || ""
+    };
+  }
+
+  const usableSongs = songs.filter((s) => s && (s.file_id || s.post_link));
+  if (!usableSongs.length) return null;
+
   const callNum = last10(call.number);
   const callTs = Number(call.timestamp) || 0;
+
+  // 2) Same 10-digit number match (song.number ya filename ke andar)
+  if (callNum.length === 10) {
+    let bestNum = null;
+    let bestNumDiff = 20 * 60 * 1000;
+    for (const s of usableSongs) {
+      const sNumField = last10(s.number);
+      const nameStr = String(s.name || "").replace(/\D/g, "");
+      const hasNumMatch = sNumField === callNum || nameStr.includes(callNum);
+      if (!hasNumMatch) continue;
+      const diff = getTimeDistance(parseSongTime(s), callTs, call.duration);
+      if (diff < bestNumDiff) {
+        bestNumDiff = diff;
+        bestNum = s;
+      }
+    }
+    if (bestNum) return bestNum;
+  }
+
+  // 3) Timestamp fallback (CALL_YYYYMMDD_HHMMSS.mp3 ke liye)
+  if (!callTs) return null;
   let best = null;
-  let bestDiff = 5 * 60 * 1000;
-  for (const s of songs) {
-    const sTime = parseSongTime(s);
-    const diff = Math.abs(sTime - callTs);
-    const sDigits = String(s.name || '').match(/CALL_(\d{10})_/);
-    if (sDigits && callNum && sDigits[1] === callNum && diff < 15 * 60 * 1000) return s;
-    if (diff < bestDiff) { bestDiff = diff; best = s; }
+  let bestDiff = 10 * 60 * 1000;
+  for (const s of usableSongs) {
+    const diff = getTimeDistance(parseSongTime(s), callTs, call.duration);
+    if (diff <= bestDiff) {
+      bestDiff = diff;
+      best = s;
+    }
   }
   return best;
 }
 
 function fmtDur(sec) {
   const n = Number(sec) || 0;
-  return n < 60 ? `${n}s` : `${Math.floor(n / 60)}m ${n % 60}s`;
+  if (n < 60) return `${n}s`;
+  const hrs = Math.floor(n / 3600);
+  const mins = Math.floor((n % 3600) / 60);
+  const rem = n % 60;
+  return hrs > 0 ? `${hrs}h ${mins}m ${rem}s` : `${mins}m ${rem}s`;
+}
+
+function renderBanner() {
+  const banner = el("setupBanner");
+  if (!banner) return;
+  if (isWorkerReady()) {
+    banner.innerHTML = "";
+    return;
+  }
+  banner.innerHTML = `
+    <div class="setup-banner">
+      <b>Direct MP3 Download Setup Pending:</b> <code>calls.html</code> mein
+      <code>WORKER_URL</code> ki jagah apna Cloudflare Worker URL lagayein (guide: <code>README_SETUP.txt</code>).
+      Tab tak neeche sirf Telegram fallback link khulega.
+    </div>
+  `;
+}
+
+function bindActionHandlers() {
+  const container = el("detailBody");
+  if (!container) return;
+
+  container.querySelectorAll(".btn-play").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const card = btn.closest(".msg-item");
+      const slot = card ? card.querySelector(".inline-player") : null;
+      if (!slot) return;
+
+      const existing = slot.querySelector("audio");
+      if (existing) {
+        existing.pause();
+        slot.innerHTML = "";
+        btn.textContent = "▶ Play";
+        return;
+      }
+
+      // Kisi aur card ka chal raha audio pause karein
+      container.querySelectorAll(".inline-player audio").forEach((a) => {
+        a.pause();
+        const pCard = a.closest(".msg-item");
+        const pBtn = pCard ? pCard.querySelector(".btn-play") : null;
+        if (pBtn) pBtn.textContent = "▶ Play";
+        a.parentElement.innerHTML = "";
+      });
+
+      const src = btn.getAttribute("data-src");
+      if (!src) return;
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = src;
+      slot.appendChild(audio);
+      btn.textContent = "⏹ Hide";
+      audio.play().catch(() => {});
+    });
+  });
+
+  container.querySelectorAll(".btn-warn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      alert(
+        "Direct MP3 download abhi active nahi hai.\n\n" +
+        "1. Cloudflare mein cloudflare-worker.js deploy karein aur BOT_TOKEN secret add karein.\n" +
+        "2. calls.html mein WORKER_URL ki jagah apna Worker URL paste karein."
+      );
+    });
+  });
 }
 
 function draw() {
+  renderBanner();
   const d = devData || {};
-  const k = el('q').value.trim().toLowerCase();
+  const k = el("q").value.trim().toLowerCase();
   const songs = Object.values(d.songs || {});
   const calls = Object.values(d.calls || {})
     .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
-    .filter(c => !k || `${c.name || ''} ${c.number || ''} ${c.type || ''}`.toLowerCase().includes(k))
+    .filter((c) => !k || `${c.name || ""} ${c.number || ""} ${c.type || ""}`.toLowerCase().includes(k))
     .slice(0, 10);
 
-  if (calls.length) {
-    el('detailBody').innerHTML = calls.map(c => {
-      const song = findMatchingSong(c, songs);
-      const t = String(c.type || 'CALL').toUpperCase();
-      const border = t === 'MISSED' ? '#d9534f' : t === 'INCOMING' ? '#2ecc71' : '#26b8c4';
-      const title = c.name ? `${c.name}` : (c.number || 'Unknown');
-      return `
-        <div class="msg-item" style="border-left-color:${border}">
-          <div class="mtitle">📞 ${esc(title)}</div>
-          <div class="mtext">${esc(c.number || '-')} &nbsp;•&nbsp; <b>${esc(t)}</b> &nbsp;•&nbsp; ${fmtDur(c.duration)}</div>
-          <div class="mtime"><span>${fmtTime(c.timestamp)}</span></div>
-          ${song && song.post_link
-            ? `<a class="btn-link" href="${esc(song.post_link)}" target="_blank">🎧 Open / Download Audio</a>`
-            : `<div style="font-size:11px;color:#aaa;margin-top:6px;">Recording match nahi hui</div>`}
-        </div>`;
-    }).join('');
-  } else {
-    el('detailBody').innerHTML = `<div class="empty">Koi call log nahi mila.</div>`;
+  if (!calls.length) {
+    el("detailBody").innerHTML = `<div class="empty">Koi call log nahi mila.</div>`;
+    return;
   }
+
+  const workerReady = isWorkerReady();
+
+  el("detailBody").innerHTML = calls.map((c) => {
+    const song = findMatchingSong(c, songs);
+    const t = String(c.type || "CALL").toUpperCase();
+    const border = t.includes("MISS") || t.includes("REJ")
+      ? "#d9534f"
+      : t.includes("IN")
+        ? "#2ecc71"
+        : "#26b8c4";
+    const title = c.name ? c.name : (c.number || "Unknown");
+
+    let actionHtml = `<div style="font-size:11px;color:#94a3b8;margin-top:6px;">Recording match nahi hui</div>`;
+    if (song) {
+      const fileName = cleanFileName(song.name, c.timestamp);
+      const tgUrl = safeHttpUrl(song.post_link);
+      const buttons = [];
+
+      if (song.file_id && workerReady) {
+        const dlUrl = buildWorkerUrl(song.file_id, fileName, false);
+        const playUrl = buildWorkerUrl(song.file_id, fileName, true);
+        buttons.push(
+          `<a class="btn-link btn-dl" href="${escAttr(dlUrl)}" download="${escAttr(fileName)}">⬇ Download MP3</a>`
+        );
+        buttons.push(
+          `<button type="button" class="btn-play" data-src="${escAttr(playUrl)}">▶ Play</button>`
+        );
+      } else if (song.file_id && !workerReady) {
+        buttons.push(
+          `<button type="button" class="btn-warn">⚙ Direct Download Setup</button>`
+        );
+      }
+
+      if (tgUrl) {
+        buttons.push(
+          `<a class="btn-link btn-tg" href="${escAttr(tgUrl)}" target="_blank" rel="noopener noreferrer">↗ Telegram</a>`
+        );
+      }
+
+      const labelText = song.name
+        ? esc(song.name)
+        : (song.file_id ? "Telegram Audio (file_id matched)" : "Telegram Post");
+
+      actionHtml = `
+        <div class="song-label">🎵 ${labelText}</div>
+        <div class="audio-actions">${buttons.join("")}</div>
+        <div class="inline-player"></div>
+      `;
+    }
+
+    return `
+      <div class="msg-item" style="border-left-color:${border}">
+        <div class="mtitle">📞 ${esc(title)}</div>
+        <div class="mtext">${esc(c.number || "-")} &nbsp;•&nbsp; <b>${esc(t)}</b> &nbsp;•&nbsp; ${fmtDur(c.duration)}</div>
+        <div class="mtime"><span>${fmtTime(c.timestamp)}</span></div>
+        ${actionHtml}
+      </div>`;
+  }).join("");
+
+  bindActionHandlers();
 }
 
-el('q').oninput = draw;
+el("q").oninput = draw;
 initPage((dev) => {
   devData = dev;
-  markSeen('calls', { ...((dev && dev.calls) || {}), ...((dev && dev.songs) || {}) });
+  markSeen("calls", { ...((dev && dev.calls) || {}), ...((dev && dev.songs) || {}) });
   draw();
 });
 </script>
